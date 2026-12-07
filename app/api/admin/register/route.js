@@ -1,11 +1,21 @@
 import { connectDB } from "../../../lib/db";
 import Admin from "../../../models/Admin";
 import bcrypt from "bcryptjs";
+import { requireAdminAuth } from "@/app/lib/adminAuth";
 
 
 
 export async function POST(req) {
   try {
+    // Only a logged-in admin may create another admin
+    const { authorized, error } = await requireAdminAuth(req);
+    if (!authorized) {
+      return Response.json(
+        { message: error || "Unauthorized" },
+        { status: 401 }
+      );
+    }
+
     await connectDB();
 
     const { email, password } = await req.json();
