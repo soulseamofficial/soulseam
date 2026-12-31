@@ -153,6 +153,9 @@ const OrderSchema = new mongoose.Schema(
     delhiveryCourierName: { type: String, default: null },
     delhiveryDeliveryStatus: { type: String, default: null },
     delhiveryTrackingUrl: { type: String, default: null },
+    delhiveryStatusLocation: { type: String }, // set by admin/orders/sync-delivery
+    delhiveryStatusAt: { type: Date },
+    delhiverySyncedAt: { type: Date },
     delhiverySent: { type: Boolean, default: false },
     delhiveryError: { type: String, default: null },
     isShipmentCreated: { type: Boolean, default: false, index: true },

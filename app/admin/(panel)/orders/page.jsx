@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
+import { isReadyToShip } from "@/app/lib/shippingRules";
 
 // Reusable Address Accordion Component
 function AddressAccordion({ address }) {
@@ -121,8 +122,7 @@ export default function AdminOrdersPage() {
   const [deleting, setDeleting] = useState(false);
   const [toast, setToast] = useState(null);
 
-  // Allowed payment statuses for shipment creation
-  const allowedPaymentStatuses = ["PAID", "PARTIALLY_PAID"];
+  const [syncingDelivery, setSyncingDelivery] = useState(null); // order id being refreshed
   const [pagination, setPagination] = useState({
     page: 1,
     limit: 10,
@@ -196,6 +196,37 @@ export default function AdminOrdersPage() {
       fetchOrders(1, search, paymentStatusFilter, orderStatusFilter, sortBy, order);
     }
   }, [searchParams, search, paymentStatusFilter, orderStatusFilter, sortBy, order]);
+
+  // Get the latest status from Delhivery: one order, or every order still on the way
+  async function syncDelivery(orderId) {
+    if (orderId) setSyncingDelivery(orderId);
+    try {
+      const res = await fetch("/api/admin/orders/sync-delivery", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify(orderId ? { orderId } : {}),
+      });
+      const data = await res.json();
+      if (data.success) {
+        const latest = new Map(data.orders.map((o) => [o._id, o]));
+        setOrders((prev) => prev.map((o) => ({ ...o, ...latest.get(o._id) })));
+      } else if (orderId) {
+        setToast({ message: data.error, type: "error" });
+        setTimeout(() => setToast(null), 5000);
+      }
+    } catch (error) {
+      console.error("Error refreshing delivery status:", error);
+    } finally {
+      if (orderId) setSyncingDelivery(null);
+    }
+  }
+
+  // Refresh delivery statuses once the list is on screen, and after the list changes
+  const hasShipments = !loading && orders.some((o) => o.delhiveryWaybill);
+  useEffect(() => {
+    if (hasShipments) syncDelivery();
+  }, [hasShipments, pagination.page]);
 
   const handleSearch = () => {
     setSearch(searchInput);
@@ -307,18 +338,17 @@ export default function AdminOrdersPage() {
     
     setCreatingShipment(prev => ({ ...prev, [orderId]: true }));
     try {
-      const res = await fetch(`/api/delhivery/create-shipment`, {
+      const res = await fetch(`/api/admin/orders/${orderId}/create-shipment`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         credentials: "include",
-        body: JSON.stringify({ orderId }),
       });
       
       const data = await res.json();
       if (data.success) {
         await refreshOrders();
         setToast({
-          message: `Shipment created successfully! AWB: ${data.awb || "N/A"}`,
+          message: `Shipment created successfully! AWB: ${data.shipment?.awb || "N/A"}`,
           type: "success",
         });
         setTimeout(() => setToast(null), 5000);
@@ -326,8 +356,7 @@ export default function AdminOrdersPage() {
         // Extract error message with priority: error field > fallback
         const errorMessage = 
           data.error ||
-          data.details?.rmk ||
-          data.details?.message ||
+          data.message ||
           "Shipment creation failed";
         setToast({
           message: errorMessage,
@@ -421,7 +450,7 @@ export default function AdminOrdersPage() {
 
     // Format orders with address
     const formattedOrders = orders.map(order => ({
-      OrderID: order._id,
+      OrderID: order.orderNumber || order._id,
       CustomerName: `${order.customer?.firstName || ""} ${order.customer?.lastName || ""}`.trim() || "N/A",
       Phone: order.customer?.phone || order.shippingAddress?.phone || "",
       Email: order.customer?.email || "",
@@ -662,7 +691,7 @@ export default function AdminOrdersPage() {
                     <div className="grid grid-cols-2 sm:grid-cols-6 gap-x-8 gap-y-4 flex-1">
                     <div>
                       <p className="text-xs text-white/50">Order ID</p>
-                      <p className="font-semibold break-all text-xs">{order._id.slice(-8)}</p>
+                      <p className="font-semibold break-all text-xs">{order.orderNumber || order._id.slice(-8)}</p>
                         {/* ✅ NEW: Order Created Date */}
                       <p className="text-[11px] text-white/40 mt-1">
                         {order.createdAt
@@ -730,6 +759,11 @@ export default function AdminOrdersPage() {
                       }`}>
                         {order.orderStatus || "CREATED"}
                       </span>
+                      {order.delhiveryWaybill && order.delhiveryDeliveryStatus && (
+                        <p className={`text-[11px] mt-2 ${order.delivery_status === "FAILED" ? "text-red-400" : "text-white/60"}`}>
+                          🚚 {order.delhiveryDeliveryStatus}
+                        </p>
+                      )}
                     </div>
 
                     <div>
@@ -852,17 +886,42 @@ export default function AdminOrdersPage() {
                               <span className={`text-xs font-semibold ${
                                 order.delivery_status === "DELIVERED" ? "text-green-400" :
                                 order.delivery_status === "IN_TRANSIT" ? "text-blue-400" :
+                                order.delivery_status === "FAILED" ? "text-red-400" :
                                 order.delivery_status === "SENT" || order.delivery_status === "CREATED" ? "text-yellow-400" :
                                 "text-white/70"
                               }`}>
-                                {order.delivery_status}
+                                {order.delhiveryDeliveryStatus || order.delivery_status}
                               </span>
+                              {(order.delhiveryStatusLocation || order.delhiveryStatusAt) && (
+                                <p className="text-xs text-white/50 mt-1">
+                                  {[
+                                    order.delhiveryStatusLocation,
+                                    order.delhiveryStatusAt && new Date(order.delhiveryStatusAt).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" }),
+                                  ].filter(Boolean).join(" · ")}
+                                </p>
+                              )}
+                            </div>
+                          )}
+                          {order.delhiveryWaybill && (
+                            <div className="flex items-center gap-3 mt-2">
+                              <button
+                                onClick={() => syncDelivery(order._id)}
+                                disabled={syncingDelivery === order._id}
+                                className="px-3 py-1 rounded-lg bg-white/10 hover:bg-white/20 border border-white/15 text-xs font-semibold text-white disabled:opacity-50"
+                              >
+                                {syncingDelivery === order._id ? "Refreshing..." : "Refresh Status"}
+                              </button>
+                              {order.delhiverySyncedAt && (
+                                <span className="text-[11px] text-white/40">
+                                  Checked {new Date(order.delhiverySyncedAt).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" })}
+                                </span>
+                              )}
                             </div>
                           )}
                         </div>
                       ) : (
                         <div className="space-y-3">
-                          {allowedPaymentStatuses.includes(order.paymentStatus) && order.orderStatus === "CONFIRMED" ? (
+                          {isReadyToShip(order) && order.orderStatus === "CONFIRMED" ? (
                             <div>
                               <p className="text-xs text-white/60 mb-2">No shipment created yet</p>
                               <button
@@ -885,8 +944,8 @@ export default function AdminOrdersPage() {
                           ) : (
                             <div>
                               <p className="text-xs text-amber-400">
-                                ⚠️ Order must be PAID or PARTIALLY_PAID and CONFIRMED to create shipment. 
-                                {!allowedPaymentStatuses.includes(order.paymentStatus) && ` Payment: ${order.paymentStatus}`}
+                                ⚠️ Order must be CONFIRMED, and paid (or COD with no advance due), to create shipment. 
+                                {!isReadyToShip(order) && ` Payment: ${order.paymentStatus}`}
                                 {order.orderStatus !== "CONFIRMED" && ` Status: ${order.orderStatus}`}
                               </p>
                             </div>

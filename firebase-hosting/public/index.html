@@ -1,0 +1,17 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SoulSeam</title>
+<script>
+  // Firebase password reset emails open this page. Forward them to the reset page on the website.
+  var site = "https://www.soulseamofficial.com";
+  var isReset = new URLSearchParams(location.search).get("mode") === "resetPassword";
+  location.replace(isReset ? site + "/reset-password" + location.search : site);
+</script>
+</head>
+<body style="background:#000;color:#fff;font-family:sans-serif;text-align:center;padding-top:40vh">
+Opening SoulSeam&hellip;
+</body>
+</html>

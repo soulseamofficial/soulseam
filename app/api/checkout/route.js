@@ -747,6 +747,7 @@ export async function POST(req) {
       {
         success: true,
         orderId: order._id.toString(),
+        orderNumber: order.orderNumber,
         orderStatus: order.orderStatus,
         paymentStatus: order.paymentStatus,
       },

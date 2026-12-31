@@ -684,7 +684,7 @@ export default function ProfilePage() {
         amount: payData.amount,
         currency: "INR",
         name: "SOULSEAM",
-        description: `Payment for Order #${order._id.slice(-8).toUpperCase()}`,
+        description: `Payment for Order #${order.orderNumber || order._id.slice(-8).toUpperCase()}`,
         order_id: payData.razorpayOrderId,
         handler: async function (response) {
           try {
@@ -706,7 +706,7 @@ export default function ProfilePage() {
             // Check success explicitly
             if (verifyData.success === true) {
               // Payment successful - reload orders to show updated status
-              alert("Payment successful! Your order has been updated.");
+              alert("Payment successful! Your order will update in a few seconds.");
               await loadOrders();
               setPayingOrderId(null);
             } else {
@@ -1111,7 +1111,7 @@ export default function ProfilePage() {
                     >
                       <div className="flex flex-col md:flex-row md:items-center md:justify-between mb-4">
                         <div>
-                          <div className="font-bold text-lg mb-1">Order #{order._id.slice(-8).toUpperCase()}</div>
+                          <div className="font-bold text-lg mb-1">Order #{order.orderNumber || order._id.slice(-8).toUpperCase()}</div>
                           <div className="text-white/70 text-sm">
                             {new Date(order.createdAt).toLocaleDateString("en-IN", {
                               year: "numeric",
@@ -1183,7 +1183,8 @@ export default function ProfilePage() {
                             </a>
                           )}
                         </div>
-                        {(order.paymentStatus || "PENDING") === "PENDING" && (order.paymentMethod || "") === "COD" && (
+                        {(order.paymentStatus || "PENDING") === "PENDING" && (order.paymentMethod || "") === "COD" &&
+                          !order.isShipmentCreated && ["CREATED", "CONFIRMED"].includes(order.orderStatus || "CREATED") && (
                           <button
                             onClick={() => handlePayNow(order)}
                             disabled={payingOrderId === order._id || !order._id}

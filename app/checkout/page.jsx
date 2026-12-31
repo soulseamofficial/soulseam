@@ -1144,6 +1144,7 @@ export default function CheckoutPage() {
   // Order Success Modal State
   const [orderSuccess, setOrderSuccess] = useState(false);
   const [orderId, setOrderId] = useState(null);
+  const [orderNumber, setOrderNumber] = useState(null); // SS0001, shown to the customer
   const [successPaymentMethod, setSuccessPaymentMethod] = useState("COD");
 
   // Auth + guest session bootstrap (checkout must never block)
@@ -2144,6 +2145,7 @@ export default function CheckoutPage() {
       // Order successfully created in database - trigger premium success animation
       // This is payment-agnostic and order-status driven only
       setOrderId(checkoutData?.orderId || null);
+      setOrderNumber(checkoutData?.orderNumber || null);
       setSuccessPaymentMethod("COD");
       setOrderSuccess(true);
       
@@ -2307,6 +2309,7 @@ export default function CheckoutPage() {
           // Order already exists in DB - webhook will update it to "paid"
           // Just show success to user
           setOrderId(orderId || null);
+          setOrderNumber(orderNumber || null);
           setSuccessPaymentMethod("ONLINE");
           setOrderSuccess(true);
           
@@ -3783,6 +3786,7 @@ export default function CheckoutPage() {
         }}
         paymentMethod={successPaymentMethod}
         orderId={orderId}
+        orderNumber={orderNumber}
         clearCart={clearCart}
       />
       {/* The webhook confirms the payment a few seconds later, so keep checking for the reward */}

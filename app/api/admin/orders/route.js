@@ -91,7 +91,7 @@ export async function GET(req) {
     // Fetch orders with pagination, filters, search, and sort
     // Use lean() for performance and select only needed fields
     const orders = await Order.find(filter)
-      .select("_id orderNumber userId guestUserId customer shippingAddress paymentMethod paymentStatus orderStatus subtotal discount discountAmount totalAmount finalTotal total items coupon createdAt deliveredAt isShipmentCreated delhiveryWaybill delhiveryTrackingUrl delhiveryCourierName delhiveryPartner delivery_status advancePaid remainingCOD razorpayPaymentId orderMessage exchangeRequested exchangeStatus exchangeRequestedAt cashbackUsed cashbackShortfall")
+      .select("_id orderNumber userId guestUserId customer shippingAddress paymentMethod paymentStatus orderStatus subtotal discount discountAmount totalAmount finalTotal total items coupon createdAt deliveredAt isShipmentCreated delhiveryWaybill delhiveryTrackingUrl delhiveryCourierName delhiveryPartner delhiveryError delhiveryDeliveryStatus delhiveryStatusLocation delhiveryStatusAt delhiverySyncedAt delivery_status advanceAmount advancePaid remainingCOD razorpayPaymentId orderMessage exchangeRequested exchangeStatus exchangeRequestedAt cashbackUsed cashbackShortfall")
       .sort(sortObj)
       .skip(skip)
       .limit(validLimit)

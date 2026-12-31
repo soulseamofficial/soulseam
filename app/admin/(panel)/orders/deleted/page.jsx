@@ -246,7 +246,7 @@ export default function DeletedOrdersPage() {
                   <div className="flex-1 grid grid-cols-2 sm:grid-cols-5 gap-4">
                     <div>
                       <p className="text-xs text-white/50">Order ID</p>
-                      <p className="font-semibold break-all text-xs">{order._id.slice(-8)}</p>
+                      <p className="font-semibold break-all text-xs">{order.orderNumber || order._id.slice(-8)}</p>
                     </div>
                     <div>
                       <p className="text-xs text-white/50">Customer</p>

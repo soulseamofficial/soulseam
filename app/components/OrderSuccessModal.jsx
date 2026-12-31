@@ -9,6 +9,7 @@ export default function OrderSuccessModal({
   onClose, 
   paymentMethod = "COD",
   orderId = null,
+  orderNumber = null,
   clearCart = null
 }) {
   const router = useRouter();
@@ -297,7 +298,7 @@ export default function OrderSuccessModal({
                     animate={{ opacity: showContent ? 1 : 0 }}
                     transition={{ delay: 0.4, duration: 0.4 }}
                   >
-                    Order ID: {orderId}
+                    Order ID: {orderNumber || orderId}
                   </motion.p>
                 )}
 

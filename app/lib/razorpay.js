@@ -189,7 +189,11 @@ export async function markOrderAsPaid(razorpayOrderId, razorpayPaymentId, razorp
     // CRITICAL: Always store razorpayPaymentId and razorpaySignature in the same order document
     const updateData = {
       paymentStatus: "PAID",
-      orderStatus: "CONFIRMED",
+      // Never move a shipped or delivered order back
+      orderStatus: ["SHIPPED", "DELIVERED"].includes(existingOrder.orderStatus)
+        ? existingOrder.orderStatus
+        : "CONFIRMED",
+      ...(existingOrder.paymentMethod === "COD" && { remainingCOD: 0 }), // nothing left for the courier to collect
       razorpayPaymentId: razorpayPaymentId,
       paidAt: now,
       // Legacy fields for backward compatibility
