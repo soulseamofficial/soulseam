@@ -319,7 +319,10 @@ export async function PUT(req) {
       if (body.description !== undefined) updateData.description = body.description;
       if (body.category !== undefined) updateData.category = body.category;
       if (body.sizes !== undefined) updateData.sizes = body.sizes;
-      if (body.isActive !== undefined) updateData.isActive = body.isActive;
+      if (body.isActive !== undefined) {
+        updateData.isActive = body.isActive;
+        updateData.soldOutInactive = false; // the admin decides now
+      }
       if (body.isFreeReward !== undefined) updateData.isFreeReward = Boolean(body.isFreeReward);
       if (body.images !== undefined) updateData.images = body.images;
     }

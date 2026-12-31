@@ -512,6 +512,8 @@ export async function POST(req) {
         orderMessage: orderMessage || null,
         ...cashback.orderFields,
         ...soulBadges.orderFields,
+        // Reduced below in this transaction. A paid order is kept even if that fails, so it is not marked.
+        ...(paymentStatus !== "PAID" && { stockStatus: "REDUCED" }),
 
         // Legacy fields for backward compatibility
         customer: {

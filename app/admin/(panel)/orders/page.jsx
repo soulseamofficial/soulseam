@@ -321,7 +321,7 @@ export default function AdminOrdersPage() {
       const data = await res.json();
       if (data.success) {
         await refreshOrders();
-        alert(`Order status updated to ${newStatus}`);
+        alert(data.message || `Order status updated to ${newStatus}`);
       } else {
         alert(data.error || "Failed to update order status");
       }

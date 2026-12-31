@@ -2,17 +2,20 @@ import mongoose from "mongoose";
 import Order from "@/app/models/Order";
 import Product from "@/app/models/product";
 import { isDead, isConfirmed } from "@/app/lib/cashback";
-import { reduceStock } from "@/app/lib/stockManager";
+import { addStock, reduceStock } from "@/app/lib/stockManager";
 import { inTransaction } from "@/app/lib/transaction";
 
 /**
  * Stock for orders that are confirmed after they are created: online, COD with advance, and admin
  * orders. They start with stockStatus "PENDING". COD without advance reduces its own stock in
- * api/checkout, and older orders have no stockStatus, so neither is touched here.
+ * api/checkout and starts as "REDUCED". Older orders have no stockStatus and are never touched.
  */
 
 const stockOf = (product, size) =>
   product?.sizes?.find((s) => s.size === String(size || "").toUpperCase())?.stock || 0;
+
+const describe = (item) => `${item.quantity || 1}x ${item.name} (${item.size || "no size"})`;
+const isFreeItem = (order, item) => Boolean(order.freeProduct) && item.price === 0;
 
 /** Before payment: a message for the customer if something is sold out, otherwise null. */
 export async function findStockProblem(items) {
@@ -44,13 +47,13 @@ export async function settleOrderStock(orderId) {
 
       const short = [];
       for (const item of order.items) {
-        if (order.freeProduct && item.price === 0) continue; // taken out when its reward was redeemed
+        if (isFreeItem(order, item)) continue; // taken out when its reward was redeemed
         const quantity = item.quantity || 1;
         const product = mongoose.isValidObjectId(item.productId)
           ? await Product.findById(item.productId).session(session).lean()
           : null;
         if (stockOf(product, item.size) < quantity) {
-          short.push(`${quantity}x ${item.name} (${item.size || "no size"})`);
+          short.push(describe(item));
           continue;
         }
         const result = await reduceStock(item.productId, item.size, quantity, session);
@@ -65,4 +68,36 @@ export async function settleOrderStock(orderId) {
   } catch (error) {
     console.error("[STOCK] Settle failed", { orderId: String(orderId), error: error.message });
   }
+}
+
+/**
+ * Cancel an order that has not been shipped and put its items back in stock, in one step, so the
+ * stock can not be added twice. Shipped orders are left alone: the parcel is not back yet.
+ * Call before reverseOrderBadges(). Throws on failure so the admin can try again.
+ * @returns {Promise<boolean>} true if stock was put back
+ */
+export async function cancelUnshippedOrder(orderId) {
+  return inTransaction(async (session) => {
+    const order = await Order.findById(orderId).session(session).lean();
+    if (!["CREATED", "CONFIRMED"].includes(order?.orderStatus)) return false;
+
+    const wasReduced = ["REDUCED", "SHORT"].includes(order.stockStatus);
+    const items = order.items.filter((item) =>
+      isFreeItem(order, item)
+        ? order.freeProduct.status === "REDEEMED"
+        : wasReduced && !order.stockShort?.includes(describe(item))
+    );
+    for (const item of items) await addStock(item.productId, item.size, item.quantity || 1, session);
+
+    // PENDING again: if the admin confirms this order after all, its stock is taken out again
+    await Order.updateOne(
+      { _id: order._id },
+      {
+        $set: { orderStatus: "CANCELLED", ...(wasReduced && { stockStatus: "PENDING" }) },
+        ...(wasReduced && { $unset: { stockShort: "" } }),
+      },
+      { session }
+    );
+    return items.length > 0;
+  });
 }

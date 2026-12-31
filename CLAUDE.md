@@ -112,7 +112,7 @@ Work top to bottom, **one item at a time**. For each item: explain the root caus
 
 ### Phase 2: Money and inventory (needs P3 to verify)
 - [ ] **P6 · Server-side pricing.** `orders/create` (`:192-194`, Razorpay amount `:436`), `create-cod-advance` and `checkout` (`:254-256`, item price `:57`) trust client prices, discounts and totals. Add one shared helper in `app/lib/` that loads Product prices, re-validates the coupon (reusing the `coupons/apply` rules) and recomputes the totals, then call it from all three routes.
-- [x] **P7 · Stock for online and COD-advance orders.** Fixed: `lib/orderStock.js` reduces stock when an order is confirmed or paid (`stockStatus` on the order), including admin orders. Sold-out items are refused before payment. Cancelled orders do **not** put stock back.
+- [x] **P7 · Stock for online and COD-advance orders.** Fixed: `lib/orderStock.js` reduces stock when an order is confirmed or paid (`stockStatus` on the order), including admin orders. Sold-out items are refused before payment. Cancelling an order that has not shipped puts its stock back (`cancelUnshippedOrder`); returned or shipped orders do **not**, the admin checks the item first.
 - [ ] **P8 · First-order coupon usage.** `orderCount`/`firstOrderCouponUsed` are only updated in `checkout/route.js:692-710`. Add the same update in `lib/razorpay.js`, in the same place as P7.
 
 ### Phase 3: Restore broken features (both deleted in commit `590faeb`)
