@@ -5,6 +5,8 @@ import { useRouter } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
 import ExchangeRequestModal from "../components/ExchangeRequestModal";
 import GlobalModal from "../components/GlobalModal";
+import MyWallet from "../components/MyWallet";
+import CashbackPopup from "../components/CashbackPopup";
 
 // Premium input styling classes
 const inputClassReadOnly =
@@ -367,6 +369,9 @@ export default function ProfilePage() {
 
   // Logout modal state
   const [showLogoutModal, setShowLogoutModal] = useState(false);
+
+  // Changing this reloads My Wallet after a cashback reward is claimed
+  const [walletVersion, setWalletVersion] = useState(0);
 
   const canSaveAddr = useMemo(() => {
     const a = addrForm;
@@ -791,7 +796,7 @@ export default function ProfilePage() {
   return (
     <div className="min-h-screen bg-black text-white px-4 py-10 max-w-5xl mx-auto">
       {/* Header Section */}
-      <div className="flex items-center justify-between mb-10 animate-fade-in-up">
+      <div className="flex flex-wrap items-center justify-between gap-4 mb-10 animate-fade-in-up">
         <h1 className="text-4xl font-black uppercase tracking-[0.2em] bg-gradient-to-r from-white via-white/90 to-zinc-200/70 bg-clip-text text-transparent drop-shadow-[0_4px_22px_rgba(255,255,255,0.18)]">
           PROFILE
         </h1>
@@ -1082,6 +1087,11 @@ export default function ProfilePage() {
             </div>
           </LuxuryAccordion>
 
+          {/* My Wallet Accordion */}
+          <LuxuryAccordion title="My Wallet" accordionKey="wallet">
+            <MyWallet key={walletVersion} />
+          </LuxuryAccordion>
+
           {/* Your Orders Accordion */}
           <LuxuryAccordion title="Your Orders" accordionKey="orders">
             <div className="space-y-4">
@@ -1327,6 +1337,8 @@ export default function ProfilePage() {
         onPrimaryAction={confirmLogout}
         primaryButtonVariant="danger"
       />
+
+      <CashbackPopup onDone={() => setWalletVersion((v) => v + 1)} />
 
       {/* Exchange Success Modal */}
       <ExchangeSuccessModal isOpen={showExchangeSuccess} onClose={() => setShowExchangeSuccess(false)} />

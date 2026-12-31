@@ -1,5 +1,6 @@
 import { connectDB } from "../../lib/db";
 import Product from "../../models/product";
+import { getProductCashback } from "../../lib/cashbackRules";
 
 // ✅ PUBLIC PRODUCTS API (USER SIDE)
 export async function GET() {
@@ -21,6 +22,7 @@ export async function GET() {
         compareAtPrice: p.compareAtPrice || null,
         description: p.description,
         category: p.category,
+        cashback: getProductCashback({ name: p.title, category: p.category }),
         images: p.images, // Cloudinary URLs
         sizes: p.sizes,   // [{ size, stock }]
         totalStock,

@@ -9,6 +9,8 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import MobileCheckoutHeader from "../components/MobileCheckoutHeader";
 import OrderSuccessModal from "../components/OrderSuccessModal";
+import CashbackPopup from "../components/CashbackPopup";
+import CheckoutCashback, { useCheckoutCashback } from "../components/CheckoutCashback";
 import { motion, useInView } from "framer-motion";
 
 // CONSTANTS (unchanged)
@@ -1395,6 +1397,13 @@ export default function CheckoutPage() {
   const discount = orderDiscount;
   // Total = backend finalTotal + shipping (or calculated if no coupon applied)
   const total = orderTotal > 0 ? orderTotal + shipping : (calculatedSubtotal + shipping - discount);
+  // Cashback comes off after the total. The server checks it again when the order is created.
+  const cashback = useCheckoutCashback({
+    cartItems,
+    total,
+    minPayable: paymentMethod === "cod" && codSettings.codAdvanceEnabled ? codSettings.codAdvanceAmount : 1,
+  });
+  const payableTotal = total - cashback.discount;
 
   async function handleApplyCoupon(code) {
     // Support both event (legacy) and direct code parameter
@@ -1911,6 +1920,7 @@ export default function CheckoutPage() {
           subtotal,
           discount,
           total,
+          cashback: cashback.selection || undefined,
           paymentMethod: "COD",
           orderMessage: orderMessage || undefined,
         }),
@@ -2113,6 +2123,7 @@ export default function CheckoutPage() {
         subtotal,
         discount,
         total,
+        cashback: cashback.selection || undefined,
         paymentMethod: "COD",
         orderMessage: orderMessage || undefined,
       };
@@ -2243,6 +2254,7 @@ export default function CheckoutPage() {
           subtotal,
           discount,
           total,
+          cashback: cashback.selection || undefined,
           paymentMethod: "ONLINE",
           orderMessage: orderMessage || undefined,
         }),
@@ -3502,7 +3514,7 @@ export default function CheckoutPage() {
                       <span className="relative z-10 flex items-center transition-all duration-300 ease-in-out group-hover:text-white">
                         <span className="text-black group-hover:text-white transition-colors duration-300 ease-in-out">Pay&nbsp;</span>
                         <span className="font-extrabold underline underline-offset-4 text-black group-hover:text-white text-[1.33em] select-none transition-colors duration-300 ease-in-out">
-                          ₹{total.toLocaleString()}
+                          ₹{payableTotal.toLocaleString()}
                         </span>
                         <span className="ml-2 opacity-60 group-hover:opacity-100 group-hover:translate-x-1 transition-all duration-300 ease-in-out relative z-10">
                           <svg width="18" height="18" fill="none" className="inline" viewBox="0 0 24 24">
@@ -3603,6 +3615,7 @@ export default function CheckoutPage() {
                 loading={couponLoading}
                 authUser={authUser}
               />
+              <CheckoutCashback cashback={cashback} />
               <div className={`my-8 border-t border-white/12 pt-6 space-y-4 text-[1.07rem] font-semibold leading-tight`}>
                 <div className="flex justify-between items-center">
                   <span className="text-white/85 font-bold">Subtotal</span>
@@ -3620,6 +3633,14 @@ export default function CheckoutPage() {
                   <div className={`flex justify-between items-center text-green-300/90 font-bold`}>
                     <span className="font-semibold tracking-wide">Coupon Discount</span>
                     <span className="text-green-200/92 font-bold">-₹{discount.toLocaleString()}</span>
+                  </div>
+                )}
+                {cashback.discount > 0 && (
+                  <div className="flex justify-between items-center text-amber-300/90 font-bold">
+                    <span className="font-semibold tracking-wide">
+                      {cashback.selection.type === "COUPON" ? "Cashback Coupon" : "Wallet Cashback"}
+                    </span>
+                    <span>-₹{cashback.discount.toLocaleString()}</span>
                   </div>
                 )}
                 <div className={`flex items-center justify-between pt-3 mt-3 border-t border-white/15`}>
@@ -3640,7 +3661,7 @@ export default function CheckoutPage() {
                       transition-transform duration-300
                       hover:scale-[1.03]`}
                   >
-                    ₹{total.toLocaleString()}
+                    ₹{payableTotal.toLocaleString()}
                   </span>
                 </div>
               </div>
@@ -3764,6 +3785,8 @@ export default function CheckoutPage() {
         orderId={orderId}
         clearCart={clearCart}
       />
+      {/* The webhook confirms the payment a few seconds later, so keep checking for the reward */}
+      {orderSuccess && successPaymentMethod === "ONLINE" && <CashbackPopup waitForOrderId={orderId} />}
     </>
   );
 }

@@ -998,6 +998,18 @@ export default function AdminOrdersPage() {
                       </div>
                     </div>
 
+                    {order.cashbackUsed?.amount > 0 && (
+                      <div className="mb-4">
+                        <p className="text-sm text-white/60">Cashback Used ({order.cashbackUsed.type === "COUPON" ? order.cashbackUsed.couponCode : "Wallet"})</p>
+                        <p className="font-semibold">-₹{order.cashbackUsed.amount.toFixed(2)}</p>
+                        {order.cashbackShortfall > 0 && (
+                          <p className="mt-2 p-3 rounded-xl bg-red-900/20 border border-red-500/30 text-sm font-semibold text-red-400">
+                            Check before shipping: ₹{order.cashbackShortfall} of this cashback was already used on another order.
+                          </p>
+                        )}
+                      </div>
+                    )}
+
                     {/* COD Advance Payment Details */}
                     {order.paymentMethod === "COD" && (
                       <div className="mb-4 p-4 rounded-xl bg-amber-900/20 border border-amber-500/30">
