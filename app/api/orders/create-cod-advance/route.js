@@ -3,6 +3,7 @@ import { connectDB } from "@/app/lib/db";
 import Order from "@/app/models/Order";
 import { prepareOrderCashback } from "@/app/lib/cashback";
 import { getAuthUserFromCookies } from "@/app/lib/auth";
+import { isPincodeBlocked, NOT_DELIVERABLE_MESSAGE } from "@/app/lib/delhivery";
 import Razorpay from "razorpay";
 import mongoose from "mongoose";
 import { getNextOrderNumber } from "@/app/lib/getNextOrderNumber";
@@ -174,6 +175,13 @@ export async function POST(req) {
     if (!shippingAddress) {
       return NextResponse.json(
         { success: false, message: "Valid shippingAddress required" },
+        { status: 400 }
+      );
+    }
+
+    if (await isPincodeBlocked(shippingAddress.pincode)) {
+      return NextResponse.json(
+        { success: false, message: NOT_DELIVERABLE_MESSAGE },
         { status: 400 }
       );
     }

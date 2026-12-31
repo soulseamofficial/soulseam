@@ -6,6 +6,7 @@ import User from "@/app/models/User";
 import Coupon from "@/app/models/coupon";
 import Settings from "@/app/models/Settings";
 import { getAuthUserFromCookies } from "@/app/lib/auth";
+import { isPincodeBlocked, NOT_DELIVERABLE_MESSAGE } from "@/app/lib/delhivery";
 import { reduceStockForOrderItems } from "@/app/lib/stockManager";
 import { getNextOrderNumber } from "@/app/lib/getNextOrderNumber";
 import mongoose from "mongoose";
@@ -191,6 +192,13 @@ export async function POST(req) {
     if (!shippingAddress) {
       return NextResponse.json(
         { message: "Valid shippingAddress required. Please ensure all required address fields are filled." },
+        { status: 400 }
+      );
+    }
+
+    if (await isPincodeBlocked(shippingAddress.pincode)) {
+      return NextResponse.json(
+        { message: NOT_DELIVERABLE_MESSAGE },
         { status: 400 }
       );
     }

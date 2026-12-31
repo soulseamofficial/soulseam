@@ -69,12 +69,12 @@ const INDIAN_STATES = [
 ];
 
 // --- Progress Bar ---
-const ProgressBar = ({ step, setStep }) => {
+const ProgressBar = ({ step, setStep, deliveryBlocked }) => {
   const router = useRouter();
 
   const progress = ["Cart", "Information", "Shipping", "Payment"];
   const canGoToShipping = true;
-  const canGoToPayment = step >= 2;
+  const canGoToPayment = step >= 2 && !deliveryBlocked;
 
   return (
     <nav aria-label="Progress" className="mb-10 sm:mb-8">
@@ -1081,7 +1081,7 @@ export default function CheckoutPage() {
   const [authUser, setAuthUser] = useState(null);
   const [guestSessionId, setGuestSessionId] = useState(null);
   const [guestUserId, setGuestUserId] = useState(null);
-  const [selectedAddressId, setSelectedAddressId] = useState(null);
+  const [selectedAddressId, setSelectedAddressId] = useState(null); // null = the address typed in the Information step
   const [savedAddresses, setSavedAddresses] = useState([]);
   const [showAddAddress, setShowAddAddress] = useState(false);
   const [newAddress, setNewAddress] = useState({
@@ -1161,9 +1161,6 @@ export default function CheckoutPage() {
         if (data?.user) {
           setAuthUser(data.user);
           setSavedAddresses(Array.isArray(data.user.addresses) ? data.user.addresses : []);
-          // Auto-select first saved address (user can change in Shipping step)
-          const first = Array.isArray(data.user.addresses) ? data.user.addresses[0] : null;
-          if (first?._id) setSelectedAddressId(first._id);
           // Autofill core identity (shipping fields are managed separately for logged-in address selection)
           setForm((f) => ({
             ...f,
@@ -1228,7 +1225,7 @@ export default function CheckoutPage() {
       const data = await res.json();
       const list = Array.isArray(data?.addresses) ? data.addresses : [];
       setSavedAddresses(list);
-      if (!selectedAddressId && list[0]?._id) setSelectedAddressId(list[0]._id);
+      return list;
     } catch {
       // ignore
     }
@@ -1248,13 +1245,41 @@ export default function CheckoutPage() {
         return false;
       }
       setShowAddAddress(false);
-      await refreshSavedAddresses();
+      const list = await refreshSavedAddresses();
+      const added = list?.[list.length - 1]; // new addresses are added at the end
+      if (added?._id) setSelectedAddressId(added._id);
       return true;
     } catch {
       window?.alert?.("Could not save address");
       return false;
     }
   }
+
+  // The address this order ships to. Every order and the delivery check must use this one.
+  const typedAddress = {
+    fullName: [form.firstName, form.lastName].filter(Boolean).join(" "),
+    phone: form.phone,
+    addressLine1: form.address,
+    addressLine2: form.apt,
+    city: form.city,
+    state: form.state,
+    pincode: form.pin,
+    country: form.country,
+  };
+  const savedAddress = authUser ? savedAddresses.find((a) => a._id === selectedAddressId) : null;
+  const shippingAddress = savedAddress
+    ? {
+        fullName: savedAddress.fullName,
+        // Some saved addresses have no phone number
+        phone: /^[6-9]\d{9}$/.test(savedAddress.phone || "") ? savedAddress.phone : form.phone,
+        addressLine1: savedAddress.addressLine1,
+        addressLine2: savedAddress.addressLine2 || "",
+        city: savedAddress.city,
+        state: savedAddress.state,
+        pincode: savedAddress.pincode,
+        country: savedAddress.country || "India",
+      }
+    : typedAddress;
 
   // --- ACCOUNT CREATE/OTP/VERIFICATION ---
   const [verificationMethod, setVerificationMethod] = useState(null); // "whatsapp" | "email" | null
@@ -1298,18 +1323,20 @@ export default function CheckoutPage() {
   }, [form.createAccount]);
 
   useEffect(() => {
+    let stale = false; // the customer has already switched to another address
     async function handleDeliveryCheck() {
       if (step !== 2) return;
       if (
-        !form.pin ||
-        !/^\d{6}$/.test(form.pin) ||
-        !form.address ||
-        !form.city ||
-        !form.state ||
-        !form.country
+        !shippingAddress.pincode ||
+        !/^\d{6}$/.test(shippingAddress.pincode) ||
+        !shippingAddress.addressLine1 ||
+        !shippingAddress.city ||
+        !shippingAddress.state ||
+        !shippingAddress.country
       ) {
         setDeliveryCheck(null);
         setDeliveryCheckError(null);
+        setDeliveryCheckLoading(false);
         return;
       }
       setDeliveryCheckLoading(true);
@@ -1320,12 +1347,12 @@ export default function CheckoutPage() {
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             address: {
-              address: form.address,
-              apt: form.apt,
-              city: form.city,
-              state: form.state,
-              pin: form.pin,
-              country: form.country,
+              address: shippingAddress.addressLine1,
+              apt: shippingAddress.addressLine2,
+              city: shippingAddress.city,
+              state: shippingAddress.state,
+              pin: shippingAddress.pincode,
+              country: shippingAddress.country,
             },
             cart: cartItems,
           }),
@@ -1334,6 +1361,7 @@ export default function CheckoutPage() {
           throw new Error("Unable to check delivery. Try again later.");
         }
         const data = await res.json();
+        if (stale) return;
         const dc = {
           serviceable: !!data.serviceable,
         };
@@ -1341,17 +1369,25 @@ export default function CheckoutPage() {
 
         // Delivery check complete - no need to update order at this stage
       } catch (err) {
+        if (stale) return;
         setDeliveryCheckError(
           err && err.message ? err.message : "Could not check delivery availability."
         );
         setDeliveryCheck(null);
       } finally {
-        setDeliveryCheckLoading(false);
+        if (!stale) setDeliveryCheckLoading(false);
       }
     }
     handleDeliveryCheck();
+    return () => {
+      stale = true;
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [step, form.pin, form.address, form.city, form.state, form.country]);
+  }, [step, selectedAddressId, form.pin, form.address, form.city, form.state, form.country]);
+
+  // No payment while checking, or when we can't deliver. A failed check does not block.
+  const deliveryBlocked =
+    step === 2 && (deliveryCheckLoading || deliveryCheck?.serviceable === false);
 
   // SSR-safe
   const itemsWithFinalPrice = mounted
@@ -1866,16 +1902,7 @@ export default function CheckoutPage() {
       }
 
       // Prepare shipping address
-      const shippingAddressSnapshot = {
-        fullName: [form.firstName, form.lastName].filter(Boolean).join(" "),
-        phone: form.phone,
-        addressLine1: form.address,
-        addressLine2: form.apt,
-        city: form.city,
-        state: form.state,
-        pincode: form.pin,
-        country: form.country,
-      };
+      const shippingAddressSnapshot = shippingAddress;
 
       // Ensure guest user exists if not logged in
       const gId = await upsertGuestUser(shippingAddressSnapshot);
@@ -2068,16 +2095,7 @@ export default function CheckoutPage() {
       }
 
       // If COD advance is disabled, create order via checkout API (legacy flow)
-      const shippingAddressSnapshot = {
-        fullName: [form.firstName, form.lastName].filter(Boolean).join(" "),
-        phone: form.phone,
-        addressLine1: form.address,
-        addressLine2: form.apt,
-        city: form.city,
-        state: form.state,
-        pincode: form.pin,
-        country: form.country,
-      };
+      const shippingAddressSnapshot = shippingAddress;
 
       // Ensure guest user exists if not logged in
       const gId = await upsertGuestUser(shippingAddressSnapshot);
@@ -2196,16 +2214,7 @@ export default function CheckoutPage() {
 
     try {
       // Prepare shipping address
-      const shippingAddressSnapshot = {
-        fullName: [form.firstName, form.lastName].filter(Boolean).join(" "),
-        phone: form.phone,
-        addressLine1: form.address,
-        addressLine2: form.apt,
-        city: form.city,
-        state: form.state,
-        pincode: form.pin,
-        country: form.country,
-      };
+      const shippingAddressSnapshot = shippingAddress;
 
       // Ensure guest user exists if not logged in
       const gId = await upsertGuestUser(shippingAddressSnapshot);
@@ -2451,7 +2460,7 @@ export default function CheckoutPage() {
             >
               Checkout
             </h1>
-            <ProgressBar step={step} setStep={setStep} />
+            <ProgressBar step={step} setStep={setStep} deliveryBlocked={deliveryBlocked} />
             <form
               className="premium-fade-in premium-slide-in w-full max-w-lg transition-all duration-600 ease-out"
               autoComplete="off"
@@ -3130,15 +3139,10 @@ export default function CheckoutPage() {
                         </button>
                       </div>
 
-                      {savedAddresses.length === 0 ? (
-                        <div className="text-white/70 text-sm">
-                          No saved addresses. Please add one.
-                        </div>
-                      ) : (
                         <div className="space-y-3">
-                          {savedAddresses.map((a) => (
+                          {[{ ...typedAddress, _id: null }, ...savedAddresses].map((a) => (
                             <label
-                              key={a._id}
+                              key={a._id || "typed"}
                               className={`block cursor-pointer rounded-xl border px-4 py-3 transition ${
                                 selectedAddressId === a._id
                                   ? "border-white/60 bg-white/10"
@@ -3154,11 +3158,14 @@ export default function CheckoutPage() {
                                   className="mt-1"
                                 />
                                 <div className="min-w-0">
+                                  {!a._id && (
+                                    <div className="text-white/50 text-xs font-semibold mb-1">Address you entered</div>
+                                  )}
                                   <div className="font-bold text-white/95">
                                     {a.fullName}
                                   </div>
                                   <div className="text-white/70 text-xs font-semibold tracking-widest">
-                                    +91 {a.phone}
+                                    +91 {a.phone || form.phone}
                                   </div>
                                   <div className="text-white/70 text-xs mt-1">
                                     {[a.addressLine1, a.addressLine2, a.city, a.state, a.pincode, a.country]
@@ -3170,7 +3177,6 @@ export default function CheckoutPage() {
                             </label>
                           ))}
                         </div>
-                      )}
 
                       {showAddAddress && (
                         <div className="mt-5 border-t border-white/10 pt-5 space-y-3">
@@ -3287,6 +3293,11 @@ export default function CheckoutPage() {
                             <span className="ml-2 text-rose-400/90 font-semibold">✗ Not available to this address</span>
                           )}
                         </div>
+                        {!deliveryCheck.serviceable && (
+                          <p role="alert" className="text-rose-400/93 font-bold py-2">
+                            Sorry, we don&apos;t deliver to this pincode yet. Please choose another address.
+                          </p>
+                        )}
                       </div>
                     )}
                     {!deliveryCheckLoading && !deliveryCheck && !deliveryCheckError && (
@@ -3330,48 +3341,18 @@ export default function CheckoutPage() {
                         overflow-hidden group transition-all duration-300 ease-in-out cursor-pointer
                         tracking-widest text-[1.15rem] select-none
                         disabled:opacity-34 disabled:cursor-not-allowed
-                        ${itemsWithFinalPrice.length === 0 ? "opacity-34 cursor-not-allowed pointer-events-none" : ""}
+                        ${itemsWithFinalPrice.length === 0 || deliveryBlocked ? "opacity-34 cursor-not-allowed pointer-events-none" : ""}
                       `}
                       onClick={async () => {
-                        if (itemsWithFinalPrice.length === 0) return;
-                        // Build shipping snapshot: logged-in uses selected saved address; guest uses form.
-                        let snapshot = null;
-                        if (authUser) {
-                          const sel = savedAddresses.find((a) => a._id === selectedAddressId) || savedAddresses[0];
-                          if (sel) {
-                            snapshot = {
-                              fullName: sel.fullName,
-                              phone: sel.phone,
-                              addressLine1: sel.addressLine1,
-                              addressLine2: sel.addressLine2 || "",
-                              city: sel.city,
-                              state: sel.state,
-                              pincode: sel.pincode,
-                              country: sel.country || "India",
-                            };
-                          }
-                        } else {
-                          snapshot = {
-                            fullName: [form.firstName, form.lastName].filter(Boolean).join(" "),
-                            phone: form.phone,
-                            addressLine1: form.address,
-                            addressLine2: form.apt,
-                            city: form.city,
-                            state: form.state,
-                            pincode: form.pin,
-                            country: form.country,
-                          };
-                        }
-                        if (snapshot) {
-                          await upsertGuestUser(snapshot);
-                        }
+                        if (itemsWithFinalPrice.length === 0 || deliveryBlocked) return;
+                        await upsertGuestUser(shippingAddress);
                         setStep(3);
                       }}
                       style={{
                         fontFamily: "var(--font-body), sans-serif",
                       }}
                       disabled={
-                        itemsWithFinalPrice.length === 0
+                        itemsWithFinalPrice.length === 0 || deliveryBlocked
                       }
                     >
                       <span className="relative z-10 flex items-center transition-all duration-300 ease-in-out group-hover:text-white">

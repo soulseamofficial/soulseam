@@ -3,6 +3,7 @@ import bcrypt from "bcryptjs";
 import { connectDB } from "@/app/lib/db";
 import User from "@/app/models/User";
 import { setUserAuthCookie, signUserToken } from "@/app/lib/auth";
+import { isNewPasswordFromReset } from "@/app/lib/firebasePasswordReset";
 
 function isEmail(identifier) {
   return typeof identifier === "string" && identifier.includes("@");
@@ -27,14 +28,14 @@ export async function POST(req) {
     let user;
     if (isEmail(id)) {
       // Email login - check MongoDB
-      user = await User.findOne({ email: id }).select("+passwordHash").lean();
+      user = await User.findOne({ email: id }).select("+passwordHash +passwordResetRequestedAt").lean();
     } else {
       // Phone login - check MongoDB
       const phone = id.replace(/\D/g, "").slice(0, 10);
-      user = await User.findOne({ phone }).select("+passwordHash").lean();
+      user = await User.findOne({ phone }).select("+passwordHash +passwordResetRequestedAt").lean();
     }
 
-    if (!user || !user.passwordHash) {
+    if (!user || (!user.passwordHash && !user.passwordResetRequestedAt)) {
       return NextResponse.json(
         { error: "Invalid credentials" },
         { status: 401 }
@@ -42,7 +43,16 @@ export async function POST(req) {
     }
 
     // Compare password using bcrypt
-    const passwordMatch = await bcrypt.compare(pw, user.passwordHash);
+    let passwordMatch = user.passwordHash ? await bcrypt.compare(pw, user.passwordHash) : false;
+
+    // First login after a password reset: save the new password here
+    if (!passwordMatch && (await isNewPasswordFromReset(user, pw))) {
+      await User.updateOne(
+        { _id: user._id },
+        { $set: { passwordHash: await bcrypt.hash(pw, 10) }, $unset: { passwordResetRequestedAt: 1 } }
+      );
+      passwordMatch = true;
+    }
     if (!passwordMatch) {
       return NextResponse.json(
         { error: "Invalid credentials" },
