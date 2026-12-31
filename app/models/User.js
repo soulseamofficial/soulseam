@@ -25,6 +25,8 @@ const UserSchema = new mongoose.Schema(
 
     // Local auth (MongoDB) - required by new auth routes
     passwordHash: { type: String, select: false },
+    // Set when a reset email is sent, removed once the new password is saved here
+    passwordResetRequestedAt: { type: Date, select: false },
 
     // Optional legacy / 3rd-party auth fields (kept for compatibility)
     firebaseUid: { type: String, default: null },

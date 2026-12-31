@@ -28,6 +28,20 @@ export async function checkPincode(pin) {
   return { serviceable: prepaid || cod, codAvailable: cod };
 }
 
+export const NOT_DELIVERABLE_MESSAGE =
+  "Sorry, we don't deliver to this pincode yet. Please choose another address.";
+
+/** True only when Delhivery clearly says no. If it cannot be asked, orders must still go through. */
+export async function isPincodeBlocked(pin) {
+  if (!/^\d{6}$/.test(pin)) return false;
+  try {
+    return !(await checkPincode(pin)).serviceable;
+  } catch (err) {
+    console.error("Pincode check skipped:", err.message);
+    return false;
+  }
+}
+
 // Delhivery rejects these characters in the order data
 const clean = (value) => String(value ?? "").replace(/[&#%;\\]/g, " ").replace(/\s+/g, " ").trim();
 

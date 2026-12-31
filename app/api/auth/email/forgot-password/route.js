@@ -10,7 +10,8 @@ const SENT_MESSAGE = "If this email is registered, a password reset link has bee
 
 /**
  * Accounts live in MongoDB; Firebase is only used to send the reset email.
- * The link opens /reset-password (set as the action URL in the Firebase console).
+ * The link opens Firebase's own page, so login picks up the new password (lib/firebasePasswordReset.js).
+ * If the action URL can be changed in the Firebase console, /reset-password does the same directly.
  */
 export async function POST(req) {
   try {
@@ -28,6 +29,12 @@ export async function POST(req) {
     if (!(await User.exists({ email }))) {
       return NextResponse.json({ message: SENT_MESSAGE }, { status: 200 });
     }
+
+    // Keep the first request time, so asking twice does not reject a password that was just changed
+    await User.updateOne(
+      { email, passwordResetRequestedAt: null },
+      { $set: { passwordResetRequestedAt: new Date() } }
+    );
 
     // Firebase only emails addresses it knows, and our register page does not add them
     try {

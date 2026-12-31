@@ -28,7 +28,7 @@ export async function POST(req) {
 
     const passwordHash = await bcrypt.hash(password, 10);
     await confirmPasswordReset(auth, code, password); // uses up the link
-    await User.updateOne({ _id: user._id }, { $set: { passwordHash } }); // login checks this one
+    await User.updateOne({ _id: user._id }, { $set: { passwordHash }, $unset: { passwordResetRequestedAt: 1 } }); // login checks this one
 
     return NextResponse.json({ success: true });
   } catch (error) {
