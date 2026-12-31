@@ -1,5 +1,6 @@
 import crypto from "crypto";
 import Order from "@/app/models/Order";
+import { settleOrderCashback } from "@/app/lib/cashback";
 
 /**
  * Structured logger for payment operations
@@ -188,7 +189,11 @@ export async function markOrderAsPaid(razorpayOrderId, razorpayPaymentId, razorp
     // CRITICAL: Always store razorpayPaymentId and razorpaySignature in the same order document
     const updateData = {
       paymentStatus: "PAID",
-      orderStatus: "CONFIRMED",
+      // Never move a shipped or delivered order back
+      orderStatus: ["SHIPPED", "DELIVERED"].includes(existingOrder.orderStatus)
+        ? existingOrder.orderStatus
+        : "CONFIRMED",
+      ...(existingOrder.paymentMethod === "COD" && { remainingCOD: 0 }), // nothing left for the courier to collect
       razorpayPaymentId: razorpayPaymentId,
       paidAt: now,
       // Legacy fields for backward compatibility
@@ -282,6 +287,8 @@ export async function markOrderAsPaid(razorpayOrderId, razorpayPaymentId, razorp
         error: "UPDATE_FAILED",
       };
     }
+
+    await settleOrderCashback(updateResult._id);
 
     // Success: Payment marked as paid atomically
     logPayment("info", "Payment marked as paid successfully", {
@@ -563,6 +570,8 @@ export async function markOrderAdvancePaid(razorpayOrderId, razorpayPaymentId, r
         error: "UPDATE_FAILED",
       };
     }
+
+    await settleOrderCashback(updateResult._id);
 
     // Success: Advance payment marked as paid atomically
     logPayment("info", "COD advance payment marked as paid successfully", {

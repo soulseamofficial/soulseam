@@ -1,11 +1,13 @@
 import { NextResponse } from "next/server";
 import { connectDB } from "@/app/lib/db";
 import Order from "@/app/models/Order";
+import { prepareOrderCashback, settleOrderCashback } from "@/app/lib/cashback";
 import User from "@/app/models/User";
 import Coupon from "@/app/models/coupon";
 import Settings from "@/app/models/Settings";
 import { getAuthUserFromCookies } from "@/app/lib/auth";
 import { reduceStockForOrderItems } from "@/app/lib/stockManager";
+import { getNextOrderNumber } from "@/app/lib/getNextOrderNumber";
 import mongoose from "mongoose";
 import crypto from "crypto";
 
@@ -253,7 +255,7 @@ export async function POST(req) {
     // Calculate totals
     const subtotal = Number(body?.subtotal ?? 0);
     const discount = Number(body?.discount ?? 0);
-    const totalAmount = Number(body?.total ?? body?.totalAmount ?? (subtotal - discount));
+    let totalAmount = Number(body?.total ?? body?.totalAmount ?? (subtotal - discount));
 
     // Validate totals
     if (subtotal < 0 || discount < 0 || totalAmount < 0) {
@@ -271,6 +273,16 @@ export async function POST(req) {
             discount: Number(body.coupon.discount ?? discount ?? 0),
           }
         : null;
+
+    // Cashback: what this order will earn, and what the customer is spending on it
+    const cashback = await prepareOrderCashback({
+      userId, items, subtotal, discount, totalAmount,
+      couponCode: coupon?.code, use: body?.cashback,
+    });
+    if (cashback.error) {
+      return NextResponse.json({ success: false, message: cashback.error }, { status: 400 });
+    }
+    totalAmount = Math.round((totalAmount - cashback.usedAmount) * 100) / 100;
 
     // Determine payment status and order status based on payment method
     let paymentStatus = "PENDING";
@@ -413,6 +425,12 @@ export async function POST(req) {
       );
     }
 
+    const orderNumber = await getNextOrderNumber(); // required by the Order model
+    if (!razorpayOrderId) {
+      // razorpayOrderId is unique, so COD orders need their own placeholder (same idea as admin orders)
+      razorpayOrderId = `COD_${orderNumber}`;
+    }
+
     // 🔥 MONGODB TRANSACTION: Ensure atomic order creation and stock reduction
     console.log("🔄 CREATING ORDER - Starting transaction");
     const session = await mongoose.startSession();
@@ -430,6 +448,7 @@ export async function POST(req) {
       });
       // Create order within transaction
       order = await Order.create([{
+        orderNumber,
         userId: userId || null,
         guestUserId: guestUserId || null,
         items,
@@ -450,6 +469,7 @@ export async function POST(req) {
         razorpayPaymentId,
         razorpaySignature,
         orderMessage: orderMessage || null,
+        ...cashback.orderFields,
 
         // Legacy fields for backward compatibility
         customer: {
@@ -574,6 +594,7 @@ export async function POST(req) {
           
           // Create order without transaction as fallback
           const fallbackOrder = await Order.create({
+            orderNumber,
             userId: userId || null,
             guestUserId: guestUserId || null,
             items,
@@ -594,6 +615,7 @@ export async function POST(req) {
             razorpayPaymentId,
             razorpaySignature,
             orderMessage: orderMessage || null,
+            ...cashback.orderFields,
             customer: {
               email: authed?.email || "",
               firstName: firstName || "",
@@ -711,6 +733,8 @@ export async function POST(req) {
       }
     }
 
+    await settleOrderCashback(order._id);
+
     // Shipment creation is now handled by admin - removed from checkout flow
 
     console.log("🎉 CHECKOUT SUCCESS - Returning response", {
@@ -723,6 +747,7 @@ export async function POST(req) {
       {
         success: true,
         orderId: order._id.toString(),
+        orderNumber: order.orderNumber,
         orderStatus: order.orderStatus,
         paymentStatus: order.paymentStatus,
       },

@@ -77,6 +77,8 @@ The checkout page has three paths:
 3. **COD without advance**: `POST /api/checkout` (or `/api/checkout/guest`) creates the order directly inside a Mongo transaction.
 
 - `lib/razorpay.js` (`markOrderAsPaid`, `markOrderAdvancePaid`) is the single source of truth for payment state transitions. Both the client verify call and the webhook use it, so it must stay idempotent. It also checks that the paid amount equals `order.totalAmount`. Unmatched payments go to `OrphanPayment`, which `api/admin/reconcile-orphan-payments` and `cleanup-payment-timeouts` handle.
+- **Delivery status**: `api/admin/orders/sync-delivery` copies the Delhivery status onto orders when the admin orders page opens (at most once per 10 minutes per order) or on "Refresh Status". There is no cron. It moves orders forward to SHIPPED/DELIVERED only; returned parcels are shown but the admin sets the order status. `lib/shippingRules.js` decides which orders may ship.
+- **Pay Now** (`api/orders/[orderId]/pay`) pays a COD order in full. The webhook tells it apart from the advance by the amount.
 - Per-size stock changes go through `lib/stockManager.js`, which uses conditional atomic `$inc` updates so stock never goes negative. Do not write `sizes.stock` directly.
 - `normalizeItems()` is copied into `checkout`, `orders/create` and `orders/create-cod-advance`. Keep the copies in sync.
 - Coupons: `api/coupons/apply` validates a code (active, expiry, minimum amount, first-order eligibility) and returns the discount. `api/coupons/eligible` lists the coupons that apply. The order-creation routes **do not** re-validate coupons or prices. They store `subtotal`/`discount`/`total` as sent by the client.
@@ -89,7 +91,7 @@ The checkout page has three paths:
 | WhatsApp Cloud API (Meta Graph v19) | `api/auth/whatsapp/send-otp`; in development without credentials the OTP is logged and shown in the UI | `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_ACCESS_TOKEN` |
 | Email OTP | `lib/email.js`: Resend, then SendGrid, then SMTP, falling back to a console log in development | `RESEND_*`, `SENDGRID_*`, `SMTP_*` |
 | Cloudinary | product, reel and review images; return and exchange videos (`lib/cloudinary.js`) | `NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET` |
-| Delhivery | `api/admin/orders/[orderId]/create-shipment`, admin only and never automatic | `DELHIVERY_*` (not currently read by any code) |
+| Delhivery | `api/admin/orders/[orderId]/create-shipment`, admin only and never automatic | `DELHIVERY_TOKEN`, `DELHIVERY_BASE_URL`, `DELHIVERY_WAREHOUSE_NAME` (read in `lib/delhivery.js`) |
 | MSG91 SMS, Firebase email auth | `api/auth/phone/*`, `api/auth/email/*` | `MSG91_*`, `NEXT_PUBLIC_FIREBASE_*` |
 
 ## Fix plan (prioritized, verified Dec 2026)
@@ -113,8 +115,8 @@ Work top to bottom, **one item at a time**. For each item: explain the root caus
 - [ ] **P8 · First-order coupon usage.** `orderCount`/`firstOrderCouponUsed` are only updated in `checkout/route.js:692-710`. Add the same update in `lib/razorpay.js`, in the same place as P7.
 
 ### Phase 3: Restore broken features (both deleted in commit `590faeb`)
-- [ ] **P9 · Delhivery shipments.** `create-shipment` calls `sendOrderToDelhivery` (import commented out at line 5, call at line 89), so every attempt returns a 500 and writes the invalid `delivery_status: "PENDING"`. Restore with `git show 590faeb^:app/lib/delhivery.js`, and check its env names against `.env.local` (`DELHIVERY_TOKEN` vs the old `DELHIVERY_API_TOKEN`).
-- [ ] **P10 · Pincode check.** `checkout/page.jsx:1316` calls the deleted `/api/delivery/check`, so customers always see "Unable to check delivery" (checkout is not blocked). Restore with `git show 590faeb^:app/api/delivery/check/route.js`.
+- [x] **P9 · Delhivery shipments.** Fixed: new `app/lib/delhivery.js`, and the admin button now calls `api/admin/orders/[orderId]/create-shipment`. The courier collects only `remainingCOD`, and Delhivery receives the `SS0001` order number. Tested against a fake Delhivery only; confirm with one real shipment.
+- [x] **P10 · Pincode check.** Fixed: `api/delivery/check` is back and uses `lib/delhivery.js`. The lookup was verified against the real Delhivery API.
 
 ### Phase 4: Hardening (architectural; ask first)
 - [ ] **P11 · ⚠ Signed admin session.** The `admin_token` cookie is the raw Admin `_id` (`api/admin/login/route.js:47`, `lib/adminAuth.js:34`). Switch to a signed JWT like `lib/auth.js`. This touches the login route, `adminAuth` and the cookie, and logs out the current admins.

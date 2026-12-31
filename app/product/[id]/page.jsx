@@ -692,6 +692,11 @@ export default function ProductPage() {
                 </span>
               </div>
             )}
+            {product.cashback && (
+              <p className="text-sm font-semibold text-amber-300/90 mb-3">
+                Buy this {product.cashback.label} and get ₹{product.cashback.amount} cashback!
+              </p>
+            )}
             <div className="flex items-center justify-center gap-2 mb-3">
               <span className={badge}>
                 {product.totalStock > 0 ? <><IconCheck/> In Stock</> : "Sold Out"}
@@ -997,6 +1002,11 @@ export default function ProductPage() {
                     {discountPercentage}% OFF
                   </span>
                 </div>
+              )}
+              {product.cashback && (
+                <p className="text-base font-semibold text-amber-300/90 mb-3">
+                  Buy this {product.cashback.label} and get ₹{product.cashback.amount} cashback!
+                </p>
               )}
               <div className="flex items-center justify-center gap-3 mb-3">
                 <span className={badge}>

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { connectDB } from "@/app/lib/db";
 import Order from "@/app/models/Order";
+import { prepareOrderCashback } from "@/app/lib/cashback";
 import { getAuthUserFromCookies } from "@/app/lib/auth";
 import Razorpay from "razorpay";
 import mongoose from "mongoose";
@@ -189,7 +190,7 @@ export async function POST(req) {
     // Calculate totals
     const subtotal = Number(body?.subtotal ?? 0);
     const discount = Number(body?.discount ?? 0);
-    const totalAmount = Number(body?.total ?? body?.totalAmount ?? (subtotal - discount));
+    let totalAmount = Number(body?.total ?? body?.totalAmount ?? (subtotal - discount));
 
     // Validate totals
     if (subtotal < 0 || discount < 0 || totalAmount < 0) {
@@ -214,6 +215,16 @@ export async function POST(req) {
             discount: Number(body.coupon.discount ?? discount ?? 0),
           }
         : null;
+
+    // Cashback: what this order will earn, and what the customer is spending on it
+    const cashback = await prepareOrderCashback({
+      userId, items, subtotal, discount, totalAmount,
+      couponCode: coupon?.code, use: body?.cashback, minPayable: advanceAmount,
+    });
+    if (cashback.error) {
+      return NextResponse.json({ success: false, message: cashback.error }, { status: 400 });
+    }
+    totalAmount = Math.round((totalAmount - cashback.usedAmount) * 100) / 100;
 
     // Extract order message (optional)
     const orderMessage = body?.orderMessage && typeof body.orderMessage === "string"
@@ -266,6 +277,7 @@ export async function POST(req) {
           razorpayOrderId: null, // Will be set after Razorpay order creation
           orderMessage: orderMessage || null,
           orderSource: "WEBSITE",
+          ...cashback.orderFields,
 
           // Legacy fields for backward compatibility
           customer: {

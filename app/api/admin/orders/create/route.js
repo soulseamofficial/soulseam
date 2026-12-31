@@ -3,6 +3,7 @@ import { connectDB } from "@/app/lib/db";
 import { requireAdminAuth } from "@/app/lib/adminAuth";
 import Order from "@/app/models/Order";
 import User from "@/app/models/User";
+import { getNextOrderNumber } from "@/app/lib/getNextOrderNumber";
 
 /**
  * POST /api/admin/orders/create
@@ -107,7 +108,7 @@ export async function POST(req) {
         );
       }
     }
-    const orderNumber = "ORD-" + Date.now();
+    const orderNumber = await getNextOrderNumber();
 
     // STEP 3: Create order with userId linked
     const order = await Order.create({
@@ -126,7 +127,11 @@ export async function POST(req) {
       totalAmount: totalAmount || 0,
       finalTotal: totalAmount || 0,
       advancePaid: advancePaid || 0,
-      remainingCOD: remainingCOD || 0,
+      remainingCOD:
+        remainingCOD ||
+        (finalPaymentMethod === "COD" && paymentStatus !== "PAID"
+          ? Math.max(0, (totalAmount || 0) - (advancePaid || 0))
+          : 0),
       razorpayOrderId: finalRazorpayOrderId, // Required field
       orderMessage: orderMessage || null,
       orderSource: "ADMIN",

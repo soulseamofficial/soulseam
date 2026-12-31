@@ -2,14 +2,15 @@ import { NextResponse } from "next/server";
 import { connectDB } from "@/app/lib/db";
 import { requireAdminAuth } from "@/app/lib/adminAuth";
 import Order from "@/app/models/Order";
-// import { sendOrderToDelhivery, logVerificationInstructions } from "@/app/lib/delhivery";
+import { sendOrderToDelhivery } from "@/app/lib/delhivery";
+import { isReadyToShip } from "@/app/lib/shippingRules";
 
 /**
  * POST /api/admin/orders/[orderId]/create-shipment
  * Creates a Delhivery shipment for an order (admin-only)
  * 
  * CRITICAL SAFETY FEATURES:
- * - Hard safety checks: Order exists, payment status is PAID or PARTIALLY_PAID
+ * - Hard safety checks: Order exists, payment allows shipping (see isReadyToShip)
  * - Atomic locking: Prevents double clicks and race conditions
  * - Lock release on failure: Prevents permanent blocking
  * - Manual-only: Shipment NEVER auto-created after payment
@@ -44,8 +45,7 @@ export async function POST(req, { params }) {
       );
     }
 
-    const allowedPaymentStatuses = ["PAID", "PARTIALLY_PAID"];
-    if (!allowedPaymentStatuses.includes(order.paymentStatus)) {
+    if (!isReadyToShip(order)) {
       return NextResponse.json(
         { success: false, error: "Cannot ship unpaid order" },
         { status: 400 }
@@ -78,36 +78,9 @@ export async function POST(req, { params }) {
       );
     }
 
-    // Prepare order data for Delhivery
-    const shippingAddress = lockedOrder.shippingAddress;
-    const fullName = shippingAddress?.fullName || "";
-    const [firstName, ...rest] = fullName.split(" ").filter(Boolean);
-    const lastName = rest.join(" ");
-
     try {
       // STEP 5: CALL DELHIVERY
-      const delhiveryResponse = await sendOrderToDelhivery({
-        orderId: lockedOrder._id.toString(),
-        shippingAddress: {
-          fullName: shippingAddress?.fullName || "",
-          firstName: firstName || "",
-          lastName: lastName || "",
-          phone: shippingAddress?.phone || "",
-          addressLine1: shippingAddress?.addressLine1 || "",
-          addressLine2: shippingAddress?.addressLine2 || "",
-          city: shippingAddress?.city || "",
-          state: shippingAddress?.state || "",
-          pincode: shippingAddress?.pincode || "",
-          country: shippingAddress?.country || "India",
-        },
-        paymentMethod: lockedOrder.paymentMethod,
-        items: lockedOrder.items.map(item => ({
-          name: item.name,
-          quantity: item.quantity,
-          price: item.price,
-        })),
-        totalAmount: lockedOrder.totalAmount,
-      });
+      const delhiveryResponse = await sendOrderToDelhivery(lockedOrder);
 
       if (delhiveryResponse?.success) {
         // STEP 7: SAVE AWB (Success path)
@@ -125,11 +98,6 @@ export async function POST(req, { params }) {
           delhiveryTrackingId: delhiveryResponse.waybill,
           delhiveryPartner: delhiveryResponse.courier_name,
         };
-
-        // Log verification instructions if real waybill (not mock)
-        if (!delhiveryResponse.isMock && delhiveryResponse.waybill) {
-          logVerificationInstructions(delhiveryResponse.waybill);
-        }
 
         await Order.updateOne(
           { _id: orderId },
@@ -163,8 +131,6 @@ export async function POST(req, { params }) {
 
         // Extract error message
         const errorMessage = 
-          delhiveryResponse?.rawResponse?.rmk ||
-          delhiveryResponse?.rawResponse?.message ||
           delhiveryResponse?.error ||
           "Shipment creation failed";
 
@@ -175,7 +141,7 @@ export async function POST(req, { params }) {
             $set: {
               delhiveryError: errorMessage,
               delhiverySent: false,
-              delivery_status: "PENDING",
+              delivery_status: "FAILED",
             }
           }
         );
@@ -216,7 +182,7 @@ export async function POST(req, { params }) {
           $set: {
             delhiveryError: errorMessage,
             delhiverySent: false,
-            delivery_status: "PENDING",
+            delivery_status: "FAILED",
           }
         }
       );

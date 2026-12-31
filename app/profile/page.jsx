@@ -5,6 +5,8 @@ import { useRouter } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
 import ExchangeRequestModal from "../components/ExchangeRequestModal";
 import GlobalModal from "../components/GlobalModal";
+import MyWallet from "../components/MyWallet";
+import CashbackPopup from "../components/CashbackPopup";
 
 // Premium input styling classes
 const inputClassReadOnly =
@@ -368,6 +370,9 @@ export default function ProfilePage() {
   // Logout modal state
   const [showLogoutModal, setShowLogoutModal] = useState(false);
 
+  // Changing this reloads My Wallet after a cashback reward is claimed
+  const [walletVersion, setWalletVersion] = useState(0);
+
   const canSaveAddr = useMemo(() => {
     const a = addrForm;
     return (
@@ -679,7 +684,7 @@ export default function ProfilePage() {
         amount: payData.amount,
         currency: "INR",
         name: "SOULSEAM",
-        description: `Payment for Order #${order._id.slice(-8).toUpperCase()}`,
+        description: `Payment for Order #${order.orderNumber || order._id.slice(-8).toUpperCase()}`,
         order_id: payData.razorpayOrderId,
         handler: async function (response) {
           try {
@@ -701,7 +706,7 @@ export default function ProfilePage() {
             // Check success explicitly
             if (verifyData.success === true) {
               // Payment successful - reload orders to show updated status
-              alert("Payment successful! Your order has been updated.");
+              alert("Payment successful! Your order will update in a few seconds.");
               await loadOrders();
               setPayingOrderId(null);
             } else {
@@ -791,7 +796,7 @@ export default function ProfilePage() {
   return (
     <div className="min-h-screen bg-black text-white px-4 py-10 max-w-5xl mx-auto">
       {/* Header Section */}
-      <div className="flex items-center justify-between mb-10 animate-fade-in-up">
+      <div className="flex flex-wrap items-center justify-between gap-4 mb-10 animate-fade-in-up">
         <h1 className="text-4xl font-black uppercase tracking-[0.2em] bg-gradient-to-r from-white via-white/90 to-zinc-200/70 bg-clip-text text-transparent drop-shadow-[0_4px_22px_rgba(255,255,255,0.18)]">
           PROFILE
         </h1>
@@ -1082,6 +1087,11 @@ export default function ProfilePage() {
             </div>
           </LuxuryAccordion>
 
+          {/* My Wallet Accordion */}
+          <LuxuryAccordion title="My Wallet" accordionKey="wallet">
+            <MyWallet key={walletVersion} />
+          </LuxuryAccordion>
+
           {/* Your Orders Accordion */}
           <LuxuryAccordion title="Your Orders" accordionKey="orders">
             <div className="space-y-4">
@@ -1101,7 +1111,7 @@ export default function ProfilePage() {
                     >
                       <div className="flex flex-col md:flex-row md:items-center md:justify-between mb-4">
                         <div>
-                          <div className="font-bold text-lg mb-1">Order #{order._id.slice(-8).toUpperCase()}</div>
+                          <div className="font-bold text-lg mb-1">Order #{order.orderNumber || order._id.slice(-8).toUpperCase()}</div>
                           <div className="text-white/70 text-sm">
                             {new Date(order.createdAt).toLocaleDateString("en-IN", {
                               year: "numeric",
@@ -1173,7 +1183,8 @@ export default function ProfilePage() {
                             </a>
                           )}
                         </div>
-                        {(order.paymentStatus || "PENDING") === "PENDING" && (order.paymentMethod || "") === "COD" && (
+                        {(order.paymentStatus || "PENDING") === "PENDING" && (order.paymentMethod || "") === "COD" &&
+                          !order.isShipmentCreated && ["CREATED", "CONFIRMED"].includes(order.orderStatus || "CREATED") && (
                           <button
                             onClick={() => handlePayNow(order)}
                             disabled={payingOrderId === order._id || !order._id}
@@ -1327,6 +1338,8 @@ export default function ProfilePage() {
         onPrimaryAction={confirmLogout}
         primaryButtonVariant="danger"
       />
+
+      <CashbackPopup onDone={() => setWalletVersion((v) => v + 1)} />
 
       {/* Exchange Success Modal */}
       <ExchangeSuccessModal isOpen={showExchangeSuccess} onClose={() => setShowExchangeSuccess(false)} />

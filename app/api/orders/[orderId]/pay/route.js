@@ -42,6 +42,14 @@ export async function GET(req, { params }) {
       );
     }
 
+    // Once it is with the courier, the courier collects the cash. Paying here too would charge twice.
+    if (order.isShipmentCreated || !["CREATED", "CONFIRMED"].includes(order.orderStatus)) {
+      return NextResponse.json(
+        { success: false, error: "This order can no longer be paid online" },
+        { status: 400 }
+      );
+    }
+
     // Check Razorpay configuration
     if (!process.env.RAZORPAY_KEY_ID || !process.env.RAZORPAY_KEY_SECRET) {
       return NextResponse.json(
@@ -65,7 +73,20 @@ export async function GET(req, { params }) {
       );
     }
 
-    const razorpayOrder = await razorpay.orders.create({
+    // Pay Now may be clicked again: reuse the open Razorpay order, and never charge twice
+    let razorpayOrder = null;
+    if (order.razorpayOrderId?.startsWith("order_")) {
+      const previous = await razorpay.orders.fetch(order.razorpayOrderId).catch(() => null);
+      if (previous?.status === "paid") {
+        return NextResponse.json(
+          { success: false, error: "We have received your payment. Your order will update shortly." },
+          { status: 409 }
+        );
+      }
+      if (previous?.amount === amount) razorpayOrder = previous;
+    }
+
+    razorpayOrder ||= await razorpay.orders.create({
       amount: amount,
       currency: "INR",
       receipt: `ord_${order._id.toString().slice(-8)}`,

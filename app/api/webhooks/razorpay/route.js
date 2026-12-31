@@ -74,8 +74,11 @@ export async function POST(req) {
       // ✅ STEP 3: CALL APPROPRIATE HELPER BASED ON PAYMENT METHOD
       // Webhook is the SINGLE SOURCE OF TRUTH for payment persistence
       let result;
+
+      // "Pay Now" on the profile page pays a COD order in full, not just the advance
+      const isFullPayment = paymentAmountInPaise === Math.round((order.totalAmount || 0) * 100);
       
-      if (order.paymentMethod === "COD") {
+      if (order.paymentMethod === "COD" && !isFullPayment) {
         // COD Advance Payment - update to PARTIALLY_PAID
         result = await markOrderAdvancePaid(
           razorpay_order_id,
@@ -88,7 +91,7 @@ export async function POST(req) {
           }
         );
       } else {
-        // ONLINE Payment - update to PAID
+        // ONLINE payment, or COD paid in full - update to PAID
         result = await markOrderAsPaid(
           razorpay_order_id,
           razorpay_payment_id,

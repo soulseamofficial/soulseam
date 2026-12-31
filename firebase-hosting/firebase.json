@@ -1,0 +1,8 @@
+{
+  "hosting": {
+    "public": "public",
+    "headers": [
+      { "source": "**", "headers": [{ "key": "Referrer-Policy", "value": "no-referrer" }, { "key": "Cache-Control", "value": "no-cache" }] }
+    ]
+  }
+}

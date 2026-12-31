@@ -35,6 +35,29 @@ const CouponSchema = new mongoose.Schema(
   { _id: false }
 );
 
+// Cashback this order will give once it is fully paid (worked out by the server at creation)
+const CashbackEarnSchema = new mongoose.Schema(
+  {
+    amount: { type: Number, min: 0 },
+    mode: { type: String, enum: ["AUTO", "CHOICE"] },
+    products: { type: [mongoose.Schema.Types.Mixed], default: undefined },
+  },
+  { _id: false }
+);
+
+// Cashback the customer spent on this order. Already taken off totalAmount.
+const CashbackUsedSchema = new mongoose.Schema(
+  {
+    type: { type: String, enum: ["WALLET", "COUPON"] },
+    rewardId: { type: mongoose.Schema.Types.ObjectId, ref: "CashbackReward" },
+    couponCode: { type: String },
+    amount: { type: Number, min: 0 },
+    settled: { type: Boolean }, // taken from the wallet / coupon marked as redeemed
+    returned: { type: Boolean }, // given back because the order was cancelled or returned
+  },
+  { _id: false }
+);
+
 const OrderSchema = new mongoose.Schema(
   {
     userId: { type: mongoose.Schema.Types.ObjectId, ref: "User", default: null, index: true },
@@ -130,6 +153,9 @@ const OrderSchema = new mongoose.Schema(
     delhiveryCourierName: { type: String, default: null },
     delhiveryDeliveryStatus: { type: String, default: null },
     delhiveryTrackingUrl: { type: String, default: null },
+    delhiveryStatusLocation: { type: String }, // set by admin/orders/sync-delivery
+    delhiveryStatusAt: { type: Date },
+    delhiverySyncedAt: { type: Date },
     delhiverySent: { type: Boolean, default: false },
     delhiveryError: { type: String, default: null },
     isShipmentCreated: { type: Boolean, default: false, index: true },
@@ -240,6 +266,11 @@ const OrderSchema = new mongoose.Schema(
       default: null,
       index: true,
     },
+
+    // Cashback. No defaults on purpose: older orders stay exactly as they are.
+    cashbackEarn: { type: CashbackEarnSchema },
+    cashbackUsed: { type: CashbackUsedSchema },
+    cashbackShortfall: { type: Number, min: 0 }, // discount given for cashback that was already spent elsewhere
 
     // Soft delete fields
     isDeleted: {

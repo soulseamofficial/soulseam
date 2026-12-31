@@ -123,7 +123,7 @@ export default function AdminReturnOrdersPage() {
     if (searchQuery.trim()) {
       const query = searchQuery.toLowerCase();
       filtered = filtered.filter(order => {
-        const orderId = order._id.toLowerCase();
+        const orderId = `${order.orderNumber || ""} ${order._id}`.toLowerCase();
         const customerName = `${order.customer?.firstName || ""} ${order.customer?.lastName || ""}`.toLowerCase();
         const customerEmail = (order.customer?.email || "").toLowerCase();
         const customerPhone = (order.customer?.phone || "").toLowerCase();
@@ -168,7 +168,7 @@ export default function AdminReturnOrdersPage() {
     ];
 
     const rows = filteredAndSortedOrders.map(o => [
-      o._id,
+      o.orderNumber || o._id,
       `${o.customer?.firstName || ""} ${o.customer?.lastName || ""}`,
       o.customer?.email || "",
       o.customer?.phone || "",
@@ -294,7 +294,7 @@ export default function AdminReturnOrdersPage() {
                     {/* Order ID */}
                     <div>
                       <p className="text-xs text-white/50">Order ID</p>
-                      <p className="font-semibold break-all text-xs">{order._id.slice(-8)}</p>
+                      <p className="font-semibold break-all text-xs">{order.orderNumber || order._id.slice(-8)}</p>
                     </div>
 
                     {/* Customer Name */}
