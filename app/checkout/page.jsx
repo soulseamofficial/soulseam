@@ -302,7 +302,7 @@ function CouponDropdown({
   //               ${couponError ? "border-red-400/50 focus:border-red-400/70" : ""}
   //             `}
   //             style={{
-  //               fontFamily: "Inter,Poppins,Neue Haas,sans-serif",
+  //               fontFamily: "var(--font-body), sans-serif",
   //             }}
   //           >
   //             <option value="" disabled>
@@ -437,7 +437,7 @@ function AnimatedPasswordFields({ visible, password, setPassword, confirm, setCo
         className={`
           premium-input w-full rounded-2xl px-4 py-2 sm:py-2.5 bg-black/85 border border-white/18 text-white/93 font-semibold placeholder:text-white/35 transition-all duration-500 outline-none focus:bg-black/75 focus:border-white/40 focus:ring-2 focus:ring-white/20 hover:border-white/30 ring-0
         `}
-        style={{ fontFamily: "Inter,Poppins,Neue Haas,sans-serif" }}
+        style={{ fontFamily: "var(--font-body), sans-serif" }}
         minLength={6}
         autoComplete="new-password"
       />
@@ -449,7 +449,7 @@ function AnimatedPasswordFields({ visible, password, setPassword, confirm, setCo
         className={`
           premium-input w-full rounded-2xl px-4 py-2 sm:py-2.5 bg-black/85 border border-white/18 text-white/93 font-semibold placeholder:text-white/35 transition-all duration-500 outline-none focus:bg-black/75 focus:border-white/40 focus:ring-2 focus:ring-white/20 hover:border-white/30 ring-0
         `}
-        style={{ fontFamily: "Inter,Poppins,Neue Haas,sans-serif" }}
+        style={{ fontFamily: "var(--font-body), sans-serif" }}
         minLength={6}
         autoComplete="new-password"
       />
@@ -503,7 +503,7 @@ function VerificationCard({
       ${lockOtherCard && !active ? "opacity-60" : ""}
     `}
       style={{
-        fontFamily: "Inter,Poppins,Neue Haas,sans-serif",
+        fontFamily: "var(--font-body), sans-serif",
         outline: active ? "2px solid #fff" : undefined,
         minHeight: 0,
       }}
@@ -559,7 +559,7 @@ function VerificationCard({
                     ${loading || inputDisabled ? "opacity-60 cursor-not-allowed" : ""}
                   `}
                   style={{
-                    fontFamily: "Inter,Poppins,Neue Haas,sans-serif",
+                    fontFamily: "var(--font-body), sans-serif",
                     letterSpacing: '0.03em',
                     fontSize: '1.04rem'
                   }}
@@ -586,7 +586,7 @@ function VerificationCard({
                     premium-send-otp-btn
                   `}
                   style={{
-                    fontFamily: "Inter,Poppins,Neue Haas,sans-serif",
+                    fontFamily: "var(--font-body), sans-serif",
                     minWidth: 84,
                   }}
                   onClick={onSendOtp}
@@ -627,7 +627,7 @@ function VerificationCard({
                       ${loading ? "opacity-60 cursor-not-allowed" : ""}
                     `}
                     style={{
-                      fontFamily: "Inter,Poppins,Neue Haas,sans-serif",
+                      fontFamily: "var(--font-body), sans-serif",
                       letterSpacing: '0.09em'
                     }}
                     disabled={loading}
@@ -645,7 +645,7 @@ function VerificationCard({
                       premium-verify-btn
                     `}
                     style={{
-                      fontFamily: "Inter,Poppins,Neue Haas,sans-serif",
+                      fontFamily: "var(--font-body), sans-serif",
                       minWidth: 72,
                     }}
                     onClick={onVerifyOtp}
@@ -701,7 +701,7 @@ function AddressSummary({ form }) {
       className={`
         w-full bg-gradient-to-b from-white/10 to-white/0 border border-white/14 rounded-2xl px-6 py-5 mb-8 flex flex-col items-start shadow-[0_6px_24px_rgba(255,255,255,0.09)] transition-all duration-600 ease-out animate-premiumFadeIn
       `}
-      style={{ fontFamily: "Inter,Poppins,Neue Haas,sans-serif" }}
+      style={{ fontFamily: "var(--font-body), sans-serif" }}
     >
       <div className="font-bold mb-2 text-[1.04rem] uppercase tracking-wider text-white/93">Shipping Address</div>
       <div className="text-white/94 text-base font-semibold leading-tight mb-1">{name}</div>
@@ -727,7 +727,7 @@ function PaymentMethodCard({ icon, label, desc, active, onClick }) {
       onClick={onClick}
       tabIndex={0}
       style={{
-        fontFamily: "Inter,Poppins,Neue Haas,sans-serif",
+        fontFamily: "var(--font-body), sans-serif",
         outline: active ? "2px solid #fff" : undefined,
       }}
       aria-pressed={active}
@@ -855,7 +855,6 @@ function OurPolicySection() {
           transition={{ duration: 0.8, ease: [0.22, 0.6, 0.36, 1] }}
           className="text-center text-4xl sm:text-5xl font-black uppercase tracking-[0.2em] mb-16 text-white"
           style={{
-            fontFamily: "Poppins, Inter, sans-serif",
             textShadow: "0 4px 24px rgba(255,255,255,0.15)",
             letterSpacing: "0.15em",
           }}
@@ -1033,7 +1032,7 @@ function PolicyCard({ policy, index, isInView }) {
           <motion.span
             className="text-white font-bold text-lg sm:text-xl tracking-wide relative"
             style={{
-              fontFamily: "Inter, Poppins, sans-serif",
+              fontFamily: "var(--font-body), sans-serif",
               textShadow: isHovered
                 ? "0 0 20px rgba(255,255,255,0.4), 0 2px 8px rgba(255,255,255,0.2)"
                 : "0 2px 4px rgba(0,0,0,0.3)",
@@ -2365,9 +2364,9 @@ export default function CheckoutPage() {
       <>
         <div className={`${pageCenterClass} animate-reveal`}>
           <span className={`
-            text-4xl mb-6 font-extrabold tracking-widest uppercase bg-gradient-to-br from-white via-zinc-300/92 to-zinc-400/91 bg-clip-text text-transparent
+            font-heading text-4xl mb-6 font-extrabold tracking-widest uppercase bg-gradient-to-br from-white via-zinc-300/92 to-zinc-400/91 bg-clip-text text-transparent
           `}
-            style={{ fontFamily: "Poppins,Inter,sans-serif", letterSpacing: "0.17em" }}
+            style={{ letterSpacing: "0.17em" }}
           >
             SOULSEAM
           </span>
@@ -2431,7 +2430,6 @@ export default function CheckoutPage() {
             <h1
               className={h1Class}
               style={{
-                fontFamily: "Poppins,Inter,sans-serif",
                 letterSpacing: '0.13em',
                 textShadow: "0 1.5px 24px rgba(255,255,255,0.15)"
               }}
@@ -2713,7 +2711,7 @@ export default function CheckoutPage() {
                             }
                           }}
                           style={{
-                            fontFamily: "Inter,Poppins,Neue Haas,sans-serif",
+                            fontFamily: "var(--font-body), sans-serif",
                             outline: selectedContactMethod === "whatsapp" ? "2px solid rgba(255,255,255,0.5)" : undefined,
                           }}
                         >
@@ -2768,7 +2766,7 @@ export default function CheckoutPage() {
                             }
                           }}
                           style={{
-                            fontFamily: "Inter,Poppins,Neue Haas,sans-serif",
+                            fontFamily: "var(--font-body), sans-serif",
                             outline: selectedContactMethod === "email" ? "2px solid rgba(255,255,255,0.5)" : undefined,
                           }}
                         >
@@ -2846,7 +2844,7 @@ export default function CheckoutPage() {
                                     ${otpError ? "border-rose-400/90" : ""}
                                   `}
                                   style={{
-                                    fontFamily: "Inter,Poppins,Neue Haas,sans-serif",
+                                    fontFamily: "var(--font-body), sans-serif",
                                   }}
                                   disabled={otpLoading || whatsappVerified}
                                 />
@@ -2905,7 +2903,7 @@ export default function CheckoutPage() {
                                     ${otpError ? "border-rose-400/90" : ""}
                                   `}
                                   style={{
-                                    fontFamily: "Inter,Poppins,Neue Haas,sans-serif",
+                                    fontFamily: "var(--font-body), sans-serif",
                                   }}
                                   disabled={otpLoading || emailVerified}
                                 />
@@ -3028,7 +3026,7 @@ export default function CheckoutPage() {
                       onClick={() => router.push("/cart")}
                       className="hidden md:flex group relative px-6 py-3 rounded-full bg-gradient-to-b from-[#1a1a1a] to-[#0a0a0a] border border-white/15 text-white/90 font-semibold tracking-wide overflow-hidden transition-all duration-300 ease-in-out cursor-pointer hover:border-white/30 hover:text-white active:scale-[0.97]"
                       style={{
-                        fontFamily: "Inter,Poppins,Neue Haas,sans-serif",
+                        fontFamily: "var(--font-body), sans-serif",
                         boxShadow: '0 2px 8px rgba(0,0,0,0.3), inset 0 1px 1px rgba(255,255,255,0.1)'
                       }}
                     >
@@ -3053,7 +3051,7 @@ export default function CheckoutPage() {
                         ${!canContinueToShipping ? "opacity-38 cursor-not-allowed pointer-events-none" : ""}
                       `}
                       style={{
-                        fontFamily: "Inter,Poppins,Neue Haas,sans-serif",
+                        fontFamily: "var(--font-body), sans-serif",
                       }}
                       disabled={!canContinueToShipping}
                     >
@@ -3295,7 +3293,7 @@ export default function CheckoutPage() {
                       onClick={() => setStep(1)}
                       className="hidden md:flex group relative px-6 py-3 rounded-full bg-gradient-to-b from-[#1a1a1a] to-[#0a0a0a] border border-white/15 text-white/90 font-semibold tracking-wide overflow-hidden transition-all duration-300 ease-in-out cursor-pointer hover:border-white/30 hover:text-white active:scale-[0.97]"
                       style={{
-                        fontFamily: "Inter,Poppins,Neue Haas,sans-serif",
+                        fontFamily: "var(--font-body), sans-serif",
                         boxShadow: '0 2px 8px rgba(0,0,0,0.3), inset 0 1px 1px rgba(255,255,255,0.1)'
                       }}
                     >
@@ -3355,7 +3353,7 @@ export default function CheckoutPage() {
                         setStep(3);
                       }}
                       style={{
-                        fontFamily: "Inter,Poppins,Neue Haas,sans-serif",
+                        fontFamily: "var(--font-body), sans-serif",
                       }}
                       disabled={
                         itemsWithFinalPrice.length === 0
@@ -3427,7 +3425,7 @@ export default function CheckoutPage() {
                       onClick={() => setStep(2)}
                       className="group relative px-6 py-3 rounded-full bg-gradient-to-b from-[#1a1a1a] to-[#0a0a0a] border border-white/15 text-white/90 font-semibold tracking-wide overflow-hidden transition-all duration-300 ease-in-out cursor-pointer hover:border-white/30 hover:text-white active:scale-[0.97]"
                       style={{
-                        fontFamily: "Inter,Poppins,Neue Haas,sans-serif",
+                        fontFamily: "var(--font-body), sans-serif",
                         boxShadow: '0 2px 8px rgba(0,0,0,0.3), inset 0 1px 1px rgba(255,255,255,0.1)'
                       }}
                     >
@@ -3463,7 +3461,7 @@ export default function CheckoutPage() {
                               ${codAdvanceLoading || itemsWithFinalPrice.length === 0 ? "opacity-50 cursor-not-allowed" : "hover:from-amber-700 hover:to-amber-800"}
                             `}
                             style={{
-                              fontFamily: "Inter,Poppins,Neue Haas,sans-serif",
+                              fontFamily: "var(--font-body), sans-serif",
                             }}
                           >
                             {codAdvanceLoading ? "Processing..." : `Pay ₹${codSettings.codAdvanceAmount} COD Advance`}
@@ -3494,7 +3492,7 @@ export default function CheckoutPage() {
                         ${paymentMethod !== "online" || razorpayLoading || itemsWithFinalPrice.length === 0 ? "opacity-36 pointer-events-none cursor-not-allowed" : ""}
                       `}
                       style={{
-                        fontFamily: "Inter,Poppins,Neue Haas,sans-serif",
+                        fontFamily: "var(--font-body), sans-serif",
                         marginBottom: "0.2rem",
                         display: paymentMethod === "online" ? undefined : "none",
                       }}
@@ -3537,7 +3535,7 @@ export default function CheckoutPage() {
                         ${paymentMethod !== "cod" || itemsWithFinalPrice.length === 0 || (codSettings.codAdvanceEnabled && !codAdvancePaid) ? "opacity-36 pointer-events-none cursor-not-allowed" : ""}
                       `}
                       style={{
-                        fontFamily: "Inter,Poppins,Neue Haas,sans-serif",
+                        fontFamily: "var(--font-body), sans-serif",
                         display: paymentMethod === "cod" ? undefined : "none",
                       }}
                       onClick={handleCOD}
@@ -3577,10 +3575,7 @@ export default function CheckoutPage() {
               <h2 className={`
                 text-xl font-black mb-8 uppercase tracking-[0.19em] bg-gradient-to-r from-white via-white/90 to-zinc-200/70 bg-clip-text text-transparent
                 leading-tight drop-shadow-[0_3px_19px_rgba(255,255,255,0.12)]
-              `}
-                style={{
-                  fontFamily: "Inter,Poppins,Neue Haas,sans-serif"
-                }}>
+              `}>
                 Your Order
               </h2>
               <div className="mb-8">

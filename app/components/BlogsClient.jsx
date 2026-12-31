@@ -44,7 +44,6 @@ export default function BlogsClient({ blogs }) {
             <h1 
               className="text-4xl sm:text-5xl md:text-6xl lg:text-7xl xl:text-8xl font-bold tracking-tight leading-none"
               style={{
-                fontFamily: 'system-ui, -apple-system, sans-serif',
                 fontWeight: 700,
                 letterSpacing: '-0.02em'
               }}

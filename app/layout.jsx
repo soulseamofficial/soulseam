@@ -1,8 +1,23 @@
 import "./globals.css";
+import { Cormorant_Garamond, Montserrat } from "next/font/google";
 import { CartProvider } from "./CartContext";
 import Script from "next/script";
 import ToastContainer from "./components/Toast";
 import WhatsAppFloat from "./components/WhatsAppFloat";
+
+// Site fonts. globals.css decides where each one is used.
+const bodyFont = Montserrat({
+  subsets: ["latin"],
+  variable: "--font-body",
+  display: "swap",
+});
+
+// Don't list separate weights here: the build fails on the file links Google returns for them.
+const headingFont = Cormorant_Garamond({
+  subsets: ["latin"],
+  variable: "--font-display",
+  display: "swap",
+});
 
 export const metadata = {
   title: "SoulSeam Official",
@@ -22,7 +37,11 @@ export default function RootLayout({ children }) {
   };
 
   return (
-    <html lang="en" suppressHydrationWarning>
+    <html
+      lang="en"
+      className={`${bodyFont.variable} ${headingFont.variable}`}
+      suppressHydrationWarning
+    >
       <head>
         <script
           type="application/ld+json"

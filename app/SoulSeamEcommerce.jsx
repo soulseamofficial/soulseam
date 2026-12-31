@@ -588,7 +588,7 @@ const SoulSeamEcommerce = () => {
           <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-500 pointer-events-none" />
         </div>
         <div className="p-3 sm:p-4">
-          <h3 className="font-semibold text-base sm:text-lg mb-1 sm:mb-2 text-white group-hover:text-white transition-colors duration-300 line-clamp-2">
+          <h3 className="font-semibold text-base mb-1 sm:mb-2 text-white group-hover:text-white transition-colors duration-300 line-clamp-2">
             {product.name}
           </h3>
           <div className="flex flex-wrap items-center gap-1 sm:gap-2">
@@ -890,7 +890,7 @@ const SoulSeamEcommerce = () => {
               </div>
               <div className="absolute inset-0 rounded-full blur-3xl bg-white/10 opacity-0 animate-pulse"></div>
             </div>
-            <h1 className="text-5xl sm:text-5xl md:text-6xl lg:text-7xl xl:text-8xl 2xl:text-9xl font-light tracking-[0.1em] sm:tracking-[0.15em] md:tracking-[0.2em] text-white text-center relative px-2">
+            <h1 className="text-5xl sm:text-5xl md:text-6xl lg:text-7xl xl:text-8xl 2xl:text-9xl [font-size-adjust:none] font-light tracking-[0.1em] sm:tracking-[0.15em] md:tracking-[0.2em] text-white text-center relative px-2">
               SOUL SEAM
               <div className="absolute -inset-2 sm:-inset-4 blur-xl bg-white/5 -z-10"></div>
             </h1>
@@ -1008,7 +1008,7 @@ const SoulSeamEcommerce = () => {
               <div className="w-14 h-14 mx-auto mb-4 rounded-full border border-white/60 flex items-center justify-center bg-black transition-all duration-500 group-hover:scale-110 group-hover:shadow-[0_0_30px_rgba(255,255,255,0.35)]">
                 🌱
               </div>
-              <h3 className="text-xl sm:text-2xl font-bold text-center mb-2">
+              <h3 className="font-heading text-xl sm:text-2xl font-bold text-center mb-2">
                 1 ORDER = 1 PLANT PLANTED
               </h3>
             </div>
@@ -1017,7 +1017,7 @@ const SoulSeamEcommerce = () => {
               <div className="w-14 h-14 mx-auto mb-4 rounded-full border border-white/60 flex items-center justify-center bg-black transition-all duration-500 group-hover:scale-110 group-hover:shadow-[0_0_30px_rgba(255,255,255,0.35)]">
                 📦
               </div>
-              <h3 className="text-xl sm:text-2xl font-bold text-center mb-2">
+              <h3 className="font-heading text-xl sm:text-2xl font-bold text-center mb-2">
                 SUSTAINABLE PACKAGING
               </h3>
             </div>
@@ -1026,7 +1026,7 @@ const SoulSeamEcommerce = () => {
               <div className="w-14 h-14 mx-auto mb-4 rounded-full border border-white/60 flex items-center justify-center bg-black transition-all duration-500 group-hover:scale-110 group-hover:shadow-[0_0_30px_rgba(255,255,255,0.35)]">
                 🚚
               </div>
-              <h3 className="text-xl sm:text-2xl font-bold text-center mb-2">
+              <h3 className="font-heading text-xl sm:text-2xl font-bold text-center mb-2">
                 FREE SHIPPING
               </h3>
             </div>
@@ -1086,7 +1086,7 @@ const SoulSeamEcommerce = () => {
             </div>
             {/* Text Content */}
             <div className="w-full lg:w-1/2 flex flex-col justify-center px-4 lg:px-8">
-              <h3 className="text-2xl sm:text-3xl md:text-4xl font-bold mb-4">
+              <h3 className="font-heading text-2xl sm:text-3xl md:text-4xl font-bold leading-tight mb-4">
                 AmorFly Infinite Bloom – Royal Blue
               </h3>
               <div className="text-white/80 text-base sm:text-lg leading-relaxed mb-6 space-y-4">
@@ -1144,7 +1144,7 @@ const SoulSeamEcommerce = () => {
             </div>
             {/* Text Content */}
             <div className="w-full lg:w-1/2 flex flex-col justify-center px-4 lg:px-8">
-              <h3 className="text-2xl sm:text-3xl md:text-4xl font-bold mb-4">
+              <h3 className="font-heading text-2xl sm:text-3xl md:text-4xl font-bold leading-tight mb-4">
                 Soul Sovereign – Ivory Bloom Edition
               </h3>
               <div className="text-white/80 text-base sm:text-lg leading-relaxed mb-6 space-y-4">

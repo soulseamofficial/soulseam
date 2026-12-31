@@ -59,7 +59,7 @@ export default function CartPage() {
           onClick={() => router.push("/")}
           className="hidden md:flex group relative px-6 py-3 rounded-full bg-gradient-to-b from-[#1a1a1a] to-[#0a0a0a] border border-white/15 text-white/90 font-semibold tracking-wide overflow-hidden transition-all duration-300 ease-in-out cursor-pointer hover:border-white/30 hover:text-white active:scale-[0.97] mb-4"
           style={{
-            fontFamily: "Inter,Poppins,Neue Haas,sans-serif",
+            fontFamily: "var(--font-body), sans-serif",
             boxShadow: '0 2px 8px rgba(0,0,0,0.3), inset 0 1px 1px rgba(255,255,255,0.1)'
           }}
         >
@@ -262,7 +262,7 @@ export default function CartPage() {
                   w-full py-3 sm:py-3.5 rounded-full
                   bg-gradient-to-r from-pink-500/20 to-purple-500/20
                   border border-pink-400/30 text-white font-semibold
-                  text-sm sm:text-base
+                  text-sm sm:tracking-tight
                   active:scale-[0.97]
                   md:hover:scale-[1.03] md:hover:shadow-[0_0_20px_rgba(255,105,180,0.4)]
                   transition-all duration-300 ease-out
