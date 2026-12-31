@@ -9,7 +9,7 @@ import Image from "next/image";
 import { showToast } from "../components/Toast";
 
 export default function CartPage() {
-  const { cartItems, removeItem, updateQuantity, orderMessage, setOrderMessage } = useCart();
+  const { cartItems, removeItem, updateQuantity, orderMessage, setOrderMessage, freeItem, setFreeItem } = useCart();
   const router = useRouter();
 
   const [showMessageModal, setShowMessageModal] = useState(false);
@@ -83,7 +83,7 @@ export default function CartPage() {
           <span className="text-white">CART</span> — INFORMATION — SHIPPING — PAYMENT
         </div>
 
-        {cartItems.length === 0 ? (
+        {cartItems.length === 0 && !freeItem ? (
           <div className="flex flex-col items-center justify-center py-24 border border-white/10 rounded-2xl bg-gradient-to-br from-[#181818] to-[#0c0c0c] shadow-[0_10px_32px_rgba(255,255,255,0.1)]">
             <Image
               src="/empty-cart.svg"
@@ -225,6 +225,28 @@ export default function CartPage() {
                   </div>
                 </div>
               ))}
+
+              {freeItem && (
+                <div className="flex items-center gap-3 sm:gap-4 bg-amber-300/5 border border-amber-300/30 rounded-xl p-3 sm:p-4 w-full">
+                  <div className="w-14 h-14 sm:w-20 sm:h-20 flex-shrink-0 rounded-lg overflow-hidden border border-white/10">
+                    {freeItem.image && (
+                      <Image src={freeItem.image} alt={freeItem.name} width={80} height={80} className="object-cover w-full h-full" />
+                    )}
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <p className="font-semibold text-sm sm:text-base truncate">{freeItem.name}</p>
+                    <p className="text-[11px] sm:text-xs text-white/50">Size {freeItem.size}</p>
+                    <p className="text-[11px] sm:text-xs mt-1 font-semibold text-amber-200">SoulBadge reward: 100% off</p>
+                  </div>
+                  <div className="flex items-center gap-2 text-sm">
+                    <span className="text-white/45 line-through">₹{freeItem.price.toLocaleString()}</span>
+                    <span className="font-bold text-amber-300">₹0</span>
+                    <button onClick={() => setFreeItem(null)} aria-label="Remove free product" className="text-white/40 md:hover:text-white">
+                      <X size={14} />
+                    </button>
+                  </div>
+                </div>
+              )}
 
               <Link
                 href="/"

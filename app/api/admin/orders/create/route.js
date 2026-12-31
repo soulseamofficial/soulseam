@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { connectDB } from "@/app/lib/db";
 import { requireAdminAuth } from "@/app/lib/adminAuth";
 import Order from "@/app/models/Order";
+import { settleOrderStock } from "@/app/lib/orderStock";
 import User from "@/app/models/User";
 import { getNextOrderNumber } from "@/app/lib/getNextOrderNumber";
 
@@ -135,6 +136,7 @@ export async function POST(req) {
       razorpayOrderId: finalRazorpayOrderId, // Required field
       orderMessage: orderMessage || null,
       orderSource: "ADMIN",
+      stockStatus: "PENDING",
       
       // Legacy fields for backward compatibility
       // These fields ensure email, customerName (firstName + lastName), and phone are stored
@@ -158,6 +160,8 @@ export async function POST(req) {
       },
       legacyOrderStatus: orderStatus === "CONFIRMED" ? "paid" : "created",
     });
+
+    await settleOrderStock(order._id); // only reduces it if the order is confirmed or paid
 
     return NextResponse.json(
       { 

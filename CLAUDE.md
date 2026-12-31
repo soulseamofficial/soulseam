@@ -80,6 +80,7 @@ The checkout page has three paths:
 - **Delivery status**: `api/admin/orders/sync-delivery` copies the Delhivery status onto orders when the admin orders page opens (at most once per 10 minutes per order) or on "Refresh Status". There is no cron. It moves orders forward to SHIPPED/DELIVERED only; returned parcels are shown but the admin sets the order status. `lib/shippingRules.js` decides which orders may ship.
 - **Pay Now** (`api/orders/[orderId]/pay`) pays a COD order in full. The webhook tells it apart from the advance by the amount.
 - Per-size stock changes go through `lib/stockManager.js`, which uses conditional atomic `$inc` updates so stock never goes negative. Do not write `sizes.stock` directly.
+- **SoulBadges** (`lib/soulBadges.js`, rules in `soulBadgeRules.js`): 1 fully paid order = 1 badge, 5 badges = 1 free product, picked from products with `isFreeReward` (set in admin/products). The free product joins `order.items` at ₹0 only when its reward is redeemed. Badges, cashback (`lib/cashback.js`) and stock are all settled at the same places; keep those calls together.
 - `normalizeItems()` is copied into `checkout`, `orders/create` and `orders/create-cod-advance`. Keep the copies in sync.
 - Coupons: `api/coupons/apply` validates a code (active, expiry, minimum amount, first-order eligibility) and returns the discount. `api/coupons/eligible` lists the coupons that apply. The order-creation routes **do not** re-validate coupons or prices. They store `subtotal`/`discount`/`total` as sent by the client.
 
@@ -111,7 +112,7 @@ Work top to bottom, **one item at a time**. For each item: explain the root caus
 
 ### Phase 2: Money and inventory (needs P3 to verify)
 - [ ] **P6 · Server-side pricing.** `orders/create` (`:192-194`, Razorpay amount `:436`), `create-cod-advance` and `checkout` (`:254-256`, item price `:57`) trust client prices, discounts and totals. Add one shared helper in `app/lib/` that loads Product prices, re-validates the coupon (reusing the `coupons/apply` rules) and recomputes the totals, then call it from all three routes.
-- [ ] **P7 · ⚠ Stock for online and COD-advance orders.** Only `checkout/route.js:489` reduces stock. Call `reduceStockForOrderItems` from `markOrderAsPaid`/`markOrderAdvancePaid` in `lib/razorpay.js`. Owner decision: reduce stock at payment, or reserve it at order creation.
+- [x] **P7 · Stock for online and COD-advance orders.** Fixed: `lib/orderStock.js` reduces stock when an order is confirmed or paid (`stockStatus` on the order), including admin orders. Sold-out items are refused before payment. Cancelling an order that has not shipped puts its stock back (`cancelUnshippedOrder`); returned or shipped orders do **not**, the admin checks the item first.
 - [ ] **P8 · First-order coupon usage.** `orderCount`/`firstOrderCouponUsed` are only updated in `checkout/route.js:692-710`. Add the same update in `lib/razorpay.js`, in the same place as P7.
 
 ### Phase 3: Restore broken features (both deleted in commit `590faeb`)

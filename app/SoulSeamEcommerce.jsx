@@ -8,6 +8,7 @@ import Image from "next/image";
 import TrackOrderModal from "./components/TrackOrderModal";
 import Footer from "./components/Footer";
 import CashbackPopup from "./components/CashbackPopup";
+import SoulBadgePopup from "./components/SoulBadgePopup";
 import { Swiper, SwiperSlide } from "swiper/react";
 import { Pagination } from "swiper/modules";
 import "swiper/css";
@@ -618,6 +619,7 @@ const SoulSeamEcommerce = () => {
     <div className="min-h-screen bg-black text-white">
       {/* QuickViewModal removed */}
       <CashbackPopup />
+      <SoulBadgePopup />
 
       <div className="bg-black text-white py-2 overflow-hidden relative z-50">
         <div className="relative h-6 flex items-center justify-center">

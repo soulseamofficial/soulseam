@@ -58,6 +58,21 @@ const CashbackUsedSchema = new mongoose.Schema(
   { _id: false }
 );
 
+// Free product from a SoulBadge reward. Added to items (at ₹0) only once the reward is redeemed.
+const FreeProductSchema = new mongoose.Schema(
+  {
+    status: { type: String, enum: ["PENDING", "REDEEMED", "DENIED", "RETURNED"] },
+    reason: { type: String }, // why it was denied
+    rewardId: { type: String },
+    productId: { type: mongoose.Schema.Types.ObjectId, ref: "Product" },
+    name: { type: String },
+    image: { type: String },
+    size: { type: String },
+    price: { type: Number, min: 0 }, // normal price = the discount given
+  },
+  { _id: false }
+);
+
 const OrderSchema = new mongoose.Schema(
   {
     userId: { type: mongoose.Schema.Types.ObjectId, ref: "User", default: null, index: true },
@@ -271,6 +286,14 @@ const OrderSchema = new mongoose.Schema(
     cashbackEarn: { type: CashbackEarnSchema },
     cashbackUsed: { type: CashbackUsedSchema },
     cashbackShortfall: { type: Number, min: 0 }, // discount given for cashback that was already spent elsewhere
+
+    // Stock, see lib/orderStock.js. No default: older orders must not reduce stock now.
+    stockStatus: { type: String, enum: ["PENDING", "REDUCED", "SHORT"] },
+    stockShort: { type: [String], default: undefined }, // sold out while the customer was paying
+
+    // SoulBadges. No defaults, for the same reason.
+    earnsSoulBadge: { type: Boolean },
+    freeProduct: { type: FreeProductSchema },
 
     // Soft delete fields
     isDeleted: {

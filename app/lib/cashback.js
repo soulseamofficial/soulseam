@@ -23,12 +23,12 @@ import { CASHBACK_RULES, calculateOrderCashback } from "@/app/lib/cashbackRules"
 const CONFIRMED_STATUSES = ["CONFIRMED", "SHIPPED", "DELIVERED"];
 const roundMoney = (n) => Math.round(n * 100) / 100;
 
-const isDead = (order) =>
+export const isDead = (order) =>
   ["CANCELLED", "RTO_RETURNED"].includes(order.orderStatus) ||
   order.returnStatus === "COMPLETED" ||
   order.refundStatus === "COMPLETED";
 
-const isConfirmed = (order) =>
+export const isConfirmed = (order) =>
   ["PAID", "PARTIALLY_PAID"].includes(order.paymentStatus) ||
   CONFIRMED_STATUSES.includes(order.orderStatus);
 
@@ -119,16 +119,17 @@ export async function quoteCashback(items) {
  * Work out the cashback part of a new order. Called by every order-creation route.
  * @param {{type: "WALLET"|"COUPON", rewardId?: string}|undefined} use - what the customer applied
  * @param {number} minPayable - the total can not go below this
- * @returns {{usedAmount: number, orderFields: Object, error?: string}}
+ * @returns {{usedAmount: number, orderFields: Object, genuinePrices: boolean, error?: string}}
  */
 export async function prepareOrderCashback({
   userId, items, subtotal, discount, totalAmount, couponCode, use, minPayable = 1,
 }) {
-  const result = { usedAmount: 0, orderFields: {} };
+  const result = { usedAmount: 0, orderFields: {}, genuinePrices: false };
   if (!userId) return use ? { ...result, error: "Please log in to use your cashback" } : result;
 
   const lines = await loadLines(items);
   if (lines && (await hasGenuinePrices({ lines, subtotal, discount, totalAmount, couponCode }))) {
+    result.genuinePrices = true;
     const earn = calculateOrderCashback(lines);
     if (earn) result.orderFields.cashbackEarn = earn;
   }

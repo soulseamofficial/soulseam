@@ -80,14 +80,14 @@ export default function ProductsPage() {
     }
   };
 
-  /* TOGGLE ACTIVE STATUS */
-  const handleToggleActive = async (productId, currentStatus) => {
+  /* TURN isActive OR isFreeReward ON / OFF */
+  const handleToggle = async (productId, field, currentStatus) => {
     try {
       const res = await fetch(`/api/admin/products?id=${productId}`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         credentials: "include",
-        body: JSON.stringify({ isActive: !currentStatus }),
+        body: JSON.stringify({ [field]: !currentStatus }),
       });
 
       if (!res.ok) {
@@ -175,6 +175,13 @@ export default function ProductsPage() {
         </div>
       </div>
 
+      {products.length > 0 && !products.some((p) => p.isFreeReward && p.isActive !== false) && (
+        <p className="mb-8 rounded-xl border border-amber-400/40 bg-amber-400/10 px-4 py-3 text-sm text-amber-200">
+          No free product is chosen yet. Customers with 5 SoulBadges can not pick anything until you click
+          &quot;Offer as Free Reward&quot; on at least one active product.
+        </p>
+      )}
+
       {/* CONTENT */}
       {sortedProducts.length === 0 ? (
         <p className="text-white/50">No products found.</p>
@@ -223,6 +230,11 @@ export default function ProductsPage() {
                     >
                       {p.isActive !== false ? "Active" : "Inactive"}
                     </span>
+                    {p.isFreeReward && (
+                      <span className="text-xs px-2 py-0.5 rounded-full font-semibold bg-amber-400/15 text-amber-300 border border-amber-400/40">
+                        SoulBadge free product
+                      </span>
+                    )}
                   </div>
 
                   {lowStock && (
@@ -248,7 +260,7 @@ export default function ProductsPage() {
                     </div>
                   )}
 
-                  <div className="flex gap-3 mt-5">
+                  <div className="flex flex-wrap gap-3 mt-5">
                     <button
                       onClick={() =>
                         router.push(`/admin/products/edit?id=${p._id}`)
@@ -265,7 +277,7 @@ export default function ProductsPage() {
                     </button>
 
                     <button
-                      onClick={() => handleToggleActive(p._id, p.isActive !== false)}
+                      onClick={() => handleToggle(p._id, "isActive", p.isActive !== false)}
                       className={`
                         px-4 py-1.5 rounded-xl border transition
                         ${
@@ -276,6 +288,13 @@ export default function ProductsPage() {
                       `}
                     >
                       {p.isActive !== false ? "Deactivate" : "Activate"}
+                    </button>
+
+                    <button
+                      onClick={() => handleToggle(p._id, "isFreeReward", Boolean(p.isFreeReward))}
+                      className="px-4 py-1.5 rounded-xl border border-amber-400/50 text-amber-300 hover:bg-amber-400/10 transition"
+                    >
+                      {p.isFreeReward ? "Stop Giving Free" : "Offer as Free Reward"}
                     </button>
 
                     <button

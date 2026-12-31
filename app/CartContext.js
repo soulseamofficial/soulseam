@@ -35,6 +35,25 @@ export const CartProvider = ({ children }) => {
     }
   });
 
+  // Free product from a SoulBadge reward: { productId, name, image, price, size } or null
+  const [freeItem, setFreeItem] = useState(() => {
+    if (typeof window === "undefined") return null;
+    try {
+      return JSON.parse(window.localStorage.getItem("soulseam_free_item")) || null;
+    } catch {
+      return null;
+    }
+  });
+
+  useEffect(() => {
+    try {
+      if (freeItem) window.localStorage.setItem("soulseam_free_item", JSON.stringify(freeItem));
+      else window.localStorage.removeItem("soulseam_free_item");
+    } catch {
+      // silent fail
+    }
+  }, [freeItem]);
+
   // Save cart to localStorage when cartItems change
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -144,6 +163,7 @@ export const CartProvider = ({ children }) => {
 
   const clearCart = () => {
     setCartItems([]);
+    setFreeItem(null);
     setOrderMessage(""); // Clear message when cart is cleared
   };
 
@@ -173,6 +193,8 @@ export const CartProvider = ({ children }) => {
         subtotal,
         orderMessage,
         setOrderMessage,
+        freeItem,
+        setFreeItem,
       }}
     >
       {children}

@@ -3,6 +3,8 @@ import { connectDB } from "@/app/lib/db";
 import { requireAdminAuth } from "@/app/lib/adminAuth";
 import Order from "@/app/models/Order";
 import { reverseOrderCashback } from "@/app/lib/cashback";
+import { reverseOrderBadges } from "@/app/lib/soulBadges";
+import { cancelUnshippedOrder, settleOrderStock } from "@/app/lib/orderStock";
 
 export async function PATCH(req, { params }) {
   try {
@@ -62,17 +64,23 @@ export async function PATCH(req, { params }) {
       updateData.deliveredAt = new Date();
     }
 
+    const stockReturned = orderStatus === "CANCELLED" && (await cancelUnshippedOrder(orderId));
+
     // Update order
     await Order.findByIdAndUpdate(orderId, { $set: updateData });
 
-    // Take back earned cashback and return spent cashback
+    // Take back earned cashback and SoulBadge, and return what was spent
     if (orderStatus === "CANCELLED" || orderStatus === "RTO_RETURNED") {
       await reverseOrderCashback(orderId);
+      await reverseOrderBadges(orderId);
+    } else {
+      await settleOrderStock(orderId); // an admin order that is confirmed now
     }
 
     return NextResponse.json({
       success: true,
-      message: `Order status updated to ${orderStatus}`,
+      message: `Order status updated to ${orderStatus}${stockReturned ? ". Stock was added back." : ""}`,
+      stockReturned,
       deliveredAt: updateData.deliveredAt || order.deliveredAt,
     });
   } catch (error) {

@@ -70,7 +70,8 @@ export async function reduceStock(productId, selectedSize, quantity = 1, session
     const updateResult = await Product.updateOne(
       {
         _id: productObjectId,
-        "sizes.size": normalizedSize, // Document must have this size
+        // Document must have this size with enough stock, otherwise only totalStock would change
+        sizes: { $elemMatch: { size: normalizedSize, stock: { $gte: quantity } } },
       },
       {
         $inc: {
@@ -125,16 +126,21 @@ export async function reduceStock(productId, selectedSize, quantity = 1, session
       };
     }
 
-    // After successful stock reduction, check if totalStock is 0 and deactivate
+    // After successful stock reduction, keep totalStock equal to the sizes and deactivate at 0
     const findOptions = session ? { session } : {};
     const updatedProduct = await Product.findById(productObjectId, null, findOptions);
     
-    if (updatedProduct && updatedProduct.totalStock <= 0) {
+    const sizesTotal = updatedProduct?.sizes.reduce((sum, s) => sum + (s.stock || 0), 0);
+    if (updatedProduct && updatedProduct.totalStock !== sizesTotal) {
+      await Product.updateOne({ _id: productObjectId }, { $set: { totalStock: sizesTotal } }, findOptions);
+    }
+
+    if (updatedProduct && sizesTotal <= 0 && updatedProduct.isActive !== false) {
       // Auto-deactivate product when out of stock
       const deactivateOptions = session ? { session } : {};
       await Product.findByIdAndUpdate(
         productObjectId,
-        { $set: { isActive: false } },
+        { $set: { isActive: false, soldOutInactive: true } },
         deactivateOptions
       );
       
@@ -146,12 +152,40 @@ export async function reduceStock(productId, selectedSize, quantity = 1, session
       product: updatedProduct,
     };
   } catch (error) {
+    // Another order is changing this product: let the transaction try again
+    if (session && error.hasErrorLabel?.("TransientTransactionError")) throw error;
     console.error("❌ Stock reduction error:", error);
     return {
       success: false,
       message: error.message || "Failed to reduce stock",
     };
   }
+}
+
+/**
+ * Puts stock back for one size, e.g. when an order is cancelled. Must run inside a transaction.
+ * A product that went inactive by selling out becomes active again.
+ */
+export async function addStock(productId, selectedSize, quantity, session) {
+  const size = String(selectedSize || "").toUpperCase();
+  const product = await Product.findById(productId).session(session).lean();
+  if (!product || !size) return; // product deleted since
+
+  // A size that sold out may have been removed when the admin edited the product
+  if (product.sizes.some((s) => s.size === size)) {
+    await Product.updateOne({ _id: productId, "sizes.size": size }, { $inc: { "sizes.$.stock": quantity } }, { session });
+  } else {
+    await Product.updateOne({ _id: productId }, { $push: { sizes: { size, stock: quantity } } }, { session });
+  }
+  const totalStock = product.sizes.reduce((sum, s) => sum + (s.stock || 0), 0) + quantity;
+  await Product.updateOne(
+    { _id: productId },
+    {
+      $set: { totalStock, ...(product.soldOutInactive && { isActive: true }) },
+      $unset: { soldOutInactive: "" },
+    },
+    { session }
+  );
 }
 
 /**

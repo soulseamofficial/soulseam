@@ -319,7 +319,11 @@ export async function PUT(req) {
       if (body.description !== undefined) updateData.description = body.description;
       if (body.category !== undefined) updateData.category = body.category;
       if (body.sizes !== undefined) updateData.sizes = body.sizes;
-      if (body.isActive !== undefined) updateData.isActive = body.isActive;
+      if (body.isActive !== undefined) {
+        updateData.isActive = body.isActive;
+        updateData.soldOutInactive = false; // the admin decides now
+      }
+      if (body.isFreeReward !== undefined) updateData.isFreeReward = Boolean(body.isFreeReward);
       if (body.images !== undefined) updateData.images = body.images;
     }
 
@@ -334,6 +338,11 @@ export async function PUT(req) {
         { error: "Original price must be higher than selling price" },
         { status: 400 }
       );
+    }
+
+    // The pre-save hook does not run for updates, so keep totalStock equal to the sizes here
+    if (Array.isArray(updateData.sizes)) {
+      updateData.totalStock = updateData.sizes.reduce((sum, s) => sum + (Number(s.stock) || 0), 0);
     }
 
     const updated = await Product.findByIdAndUpdate(
