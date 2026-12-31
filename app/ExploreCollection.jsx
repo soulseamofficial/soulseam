@@ -489,7 +489,7 @@ const ExploreCollection = () => {
         <section className="py-12 sm:py-16 md:py-20 px-4 sm:px-6 lg:px-8">
           <div className="max-w-4xl mx-auto text-center">
             <div className="relative z-10">
-              <h3 className="text-3xl sm:text-4xl md:text-5xl font-light mb-4 sm:mb-6 px-4">
+              <h3 className="font-heading text-3xl sm:text-4xl md:text-5xl font-light mb-4 sm:mb-6 px-4">
                 Join The Movement
               </h3>
               <p className="text-base sm:text-lg md:text-xl text-white/60 mb-6 sm:mb-8 md:mb-10 max-w-2xl mx-auto px-4">

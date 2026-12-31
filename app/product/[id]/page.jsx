@@ -676,7 +676,7 @@ export default function ProductPage() {
         <div className="relative z-10 w-full max-w-lg mx-auto">
           {/* Headline + Price */}
           <div className="text-center mb-4">
-            <h1 className="font-extrabold text-[2.2rem] leading-tight text-white mb-3 tracking-tight mt-3 drop-shadow-[0_1px_16px_rgba(255,255,255,0.09)]" style={{fontFamily: "'Neue Haas Grotesk Display', 'Inter', 'system-ui', serif"}}>
+            <h1 className="font-extrabold text-[2.2rem] leading-tight text-balance text-white mb-3 tracking-tight mt-3 drop-shadow-[0_1px_16px_rgba(255,255,255,0.09)]">
               {product.name}
             </h1>
             <div className="flex flex-row items-center justify-center gap-3 mb-2">
@@ -980,7 +980,7 @@ export default function ProductPage() {
             {/* Inner glow overlay */}
             <div className={glassCardInner}></div>
             <div className="relative z-10 text-center mb-6">
-              <h1 className="font-extrabold text-[2.7rem] leading-[1.1] md:text-[3.2rem] text-white mb-4 tracking-tight drop-shadow-[0_1px_36px_rgba(255,255,255,0.15)]" style={{fontFamily: "'Neue Haas Grotesk Display', 'Inter', 'system-ui', serif"}}>
+              <h1 className="font-extrabold text-[2.7rem] leading-tight text-balance md:text-[3.2rem] text-white mb-4 tracking-tight drop-shadow-[0_1px_36px_rgba(255,255,255,0.15)]">
                 {product.name}
               </h1>
               <div className="flex flex-row items-center justify-center gap-3 mb-3">
