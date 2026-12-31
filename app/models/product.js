@@ -65,6 +65,9 @@ const ProductSchema = new mongoose.Schema(
       type: Boolean,
       default: true,
     },
+
+    // Customers can pick this product with a SoulBadge reward. Set in admin/products.
+    isFreeReward: { type: Boolean },
   },
   { timestamps: true }
 );

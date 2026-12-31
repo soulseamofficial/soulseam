@@ -1,6 +1,8 @@
 import crypto from "crypto";
 import Order from "@/app/models/Order";
 import { settleOrderCashback } from "@/app/lib/cashback";
+import { settleOrderBadges } from "@/app/lib/soulBadges";
+import { settleOrderStock } from "@/app/lib/orderStock";
 
 /**
  * Structured logger for payment operations
@@ -289,6 +291,8 @@ export async function markOrderAsPaid(razorpayOrderId, razorpayPaymentId, razorp
     }
 
     await settleOrderCashback(updateResult._id);
+    await settleOrderStock(updateResult._id); // before the free product, so paid items come first
+    await settleOrderBadges(updateResult._id);
 
     // Success: Payment marked as paid atomically
     logPayment("info", "Payment marked as paid successfully", {
@@ -572,6 +576,8 @@ export async function markOrderAdvancePaid(razorpayOrderId, razorpayPaymentId, r
     }
 
     await settleOrderCashback(updateResult._id);
+    await settleOrderStock(updateResult._id); // before the free product, so paid items come first
+    await settleOrderBadges(updateResult._id);
 
     // Success: Advance payment marked as paid atomically
     logPayment("info", "COD advance payment marked as paid successfully", {

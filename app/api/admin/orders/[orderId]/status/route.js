@@ -3,6 +3,8 @@ import { connectDB } from "@/app/lib/db";
 import { requireAdminAuth } from "@/app/lib/adminAuth";
 import Order from "@/app/models/Order";
 import { reverseOrderCashback } from "@/app/lib/cashback";
+import { reverseOrderBadges } from "@/app/lib/soulBadges";
+import { settleOrderStock } from "@/app/lib/orderStock";
 
 export async function PATCH(req, { params }) {
   try {
@@ -65,9 +67,12 @@ export async function PATCH(req, { params }) {
     // Update order
     await Order.findByIdAndUpdate(orderId, { $set: updateData });
 
-    // Take back earned cashback and return spent cashback
+    // Take back earned cashback and SoulBadge, and return what was spent
     if (orderStatus === "CANCELLED" || orderStatus === "RTO_RETURNED") {
       await reverseOrderCashback(orderId);
+      await reverseOrderBadges(orderId);
+    } else {
+      await settleOrderStock(orderId); // an admin order that is confirmed now
     }
 
     return NextResponse.json({

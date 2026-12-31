@@ -118,7 +118,7 @@ export default function OrderSuccessModal({
 
   if (!isOpen) return null;
 
-  const subtext = paymentMethod === "COD" 
+  const subtext = ["COD", "FREE"].includes(paymentMethod)
     ? "Your order will be delivered soon"
     : "Payment received successfully";
 

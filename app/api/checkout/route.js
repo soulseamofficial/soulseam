@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { connectDB } from "@/app/lib/db";
 import Order from "@/app/models/Order";
 import { prepareOrderCashback, settleOrderCashback } from "@/app/lib/cashback";
+import { createFreeOrder, prepareOrderBadges, settleOrderBadges } from "@/app/lib/soulBadges";
 import User from "@/app/models/User";
 import Coupon from "@/app/models/coupon";
 import Settings from "@/app/models/Settings";
@@ -203,6 +204,30 @@ export async function POST(req) {
       );
     }
 
+    // Only a free SoulBadge product in the cart: nothing to pay
+    if (body?.freeProduct && Array.isArray(body?.items) && body.items.length === 0) {
+      if (!authed) {
+        return NextResponse.json({ success: false, message: "Please log in to use your free product" }, { status: 401 });
+      }
+      const { order: freeOrder, error } = await createFreeOrder({
+        user: authed,
+        shippingAddress,
+        pick: body.freeProduct,
+        orderMessage: typeof body?.orderMessage === "string" ? body.orderMessage.trim().substring(0, 250) : null,
+      });
+      if (error) return NextResponse.json({ success: false, message: error }, { status: 400 });
+      return NextResponse.json(
+        {
+          success: true,
+          orderId: freeOrder._id.toString(),
+          orderNumber: freeOrder.orderNumber,
+          orderStatus: freeOrder.orderStatus,
+          paymentStatus: freeOrder.paymentStatus,
+        },
+        { status: 201 }
+      );
+    }
+
     // Validate items
     console.log("🔍 Checkout API: Received items", {
       itemsCount: body?.items?.length || 0,
@@ -291,6 +316,14 @@ export async function POST(req) {
       return NextResponse.json({ success: false, message: cashback.error }, { status: 400 });
     }
     totalAmount = Math.round((totalAmount - cashback.usedAmount) * 100) / 100;
+
+    // SoulBadges: will this order earn one, and which free product goes with it
+    const soulBadges = await prepareOrderBadges({
+      userId, genuinePrices: cashback.genuinePrices, pick: body?.freeProduct,
+    });
+    if (soulBadges.error) {
+      return NextResponse.json({ success: false, message: soulBadges.error }, { status: 400 });
+    }
 
     // Determine payment status and order status based on payment method
     let paymentStatus = "PENDING";
@@ -478,6 +511,7 @@ export async function POST(req) {
         razorpaySignature,
         orderMessage: orderMessage || null,
         ...cashback.orderFields,
+        ...soulBadges.orderFields,
 
         // Legacy fields for backward compatibility
         customer: {
@@ -624,6 +658,7 @@ export async function POST(req) {
             razorpaySignature,
             orderMessage: orderMessage || null,
             ...cashback.orderFields,
+            ...soulBadges.orderFields,
             customer: {
               email: authed?.email || "",
               firstName: firstName || "",
@@ -742,6 +777,7 @@ export async function POST(req) {
     }
 
     await settleOrderCashback(order._id);
+    await settleOrderBadges(order._id);
 
     // Shipment creation is now handled by admin - removed from checkout flow
 

@@ -1069,6 +1069,28 @@ export default function AdminOrdersPage() {
                       </div>
                     )}
 
+                    {order.stockStatus === "SHORT" && (
+                      <p className="mb-4 p-3 rounded-xl bg-red-900/20 border border-red-500/30 text-sm font-semibold text-red-400">
+                        Check before shipping. Sold out while the customer was paying: {order.stockShort?.join(", ")}
+                      </p>
+                    )}
+
+                    {order.freeProduct && (
+                      <div className="mb-4 p-4 rounded-xl bg-amber-900/20 border border-amber-500/30 text-sm">
+                        <p className="font-semibold text-amber-400">
+                          Free SoulBadge product: {order.freeProduct.name} ({order.freeProduct.size}), worth ₹{order.freeProduct.price}
+                        </p>
+                        <p className="mt-1 text-white/70">
+                          {{
+                            PENDING: "Not confirmed yet. Do not send it: it joins the items below once the order is confirmed.",
+                            REDEEMED: "Reward used. Send it with this order.",
+                            DENIED: `Do not send it. ${order.freeProduct.reason || ""}`,
+                            RETURNED: "Order cancelled or returned. The reward went back to the customer.",
+                          }[order.freeProduct.status]}
+                        </p>
+                      </div>
+                    )}
+
                     {/* COD Advance Payment Details */}
                     {order.paymentMethod === "COD" && (
                       <div className="mb-4 p-4 rounded-xl bg-amber-900/20 border border-amber-500/30">

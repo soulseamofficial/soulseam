@@ -70,7 +70,8 @@ export async function reduceStock(productId, selectedSize, quantity = 1, session
     const updateResult = await Product.updateOne(
       {
         _id: productObjectId,
-        "sizes.size": normalizedSize, // Document must have this size
+        // Document must have this size with enough stock, otherwise only totalStock would change
+        sizes: { $elemMatch: { size: normalizedSize, stock: { $gte: quantity } } },
       },
       {
         $inc: {
@@ -125,11 +126,16 @@ export async function reduceStock(productId, selectedSize, quantity = 1, session
       };
     }
 
-    // After successful stock reduction, check if totalStock is 0 and deactivate
+    // After successful stock reduction, keep totalStock equal to the sizes and deactivate at 0
     const findOptions = session ? { session } : {};
     const updatedProduct = await Product.findById(productObjectId, null, findOptions);
     
-    if (updatedProduct && updatedProduct.totalStock <= 0) {
+    const sizesTotal = updatedProduct?.sizes.reduce((sum, s) => sum + (s.stock || 0), 0);
+    if (updatedProduct && updatedProduct.totalStock !== sizesTotal) {
+      await Product.updateOne({ _id: productObjectId }, { $set: { totalStock: sizesTotal } }, findOptions);
+    }
+
+    if (updatedProduct && sizesTotal <= 0) {
       // Auto-deactivate product when out of stock
       const deactivateOptions = session ? { session } : {};
       await Product.findByIdAndUpdate(
@@ -146,6 +152,8 @@ export async function reduceStock(productId, selectedSize, quantity = 1, session
       product: updatedProduct,
     };
   } catch (error) {
+    // Another order is changing this product: let the transaction try again
+    if (session && error.hasErrorLabel?.("TransientTransactionError")) throw error;
     console.error("❌ Stock reduction error:", error);
     return {
       success: false,

@@ -2,6 +2,8 @@ import { NextResponse } from "next/server";
 import { connectDB } from "@/app/lib/db";
 import Order from "@/app/models/Order";
 import { prepareOrderCashback } from "@/app/lib/cashback";
+import { prepareOrderBadges } from "@/app/lib/soulBadges";
+import { findStockProblem } from "@/app/lib/orderStock";
 import { getAuthUserFromCookies } from "@/app/lib/auth";
 import { isPincodeBlocked, NOT_DELIVERABLE_MESSAGE } from "@/app/lib/delhivery";
 import Razorpay from "razorpay";
@@ -195,6 +197,11 @@ export async function POST(req) {
       );
     }
 
+    const stockProblem = await findStockProblem(items);
+    if (stockProblem) {
+      return NextResponse.json({ success: false, message: stockProblem }, { status: 400 });
+    }
+
     // Calculate totals
     const subtotal = Number(body?.subtotal ?? 0);
     const discount = Number(body?.discount ?? 0);
@@ -233,6 +240,14 @@ export async function POST(req) {
       return NextResponse.json({ success: false, message: cashback.error }, { status: 400 });
     }
     totalAmount = Math.round((totalAmount - cashback.usedAmount) * 100) / 100;
+
+    // SoulBadges: will this order earn one, and which free product goes with it
+    const soulBadges = await prepareOrderBadges({
+      userId, genuinePrices: cashback.genuinePrices, pick: body?.freeProduct,
+    });
+    if (soulBadges.error) {
+      return NextResponse.json({ success: false, message: soulBadges.error }, { status: 400 });
+    }
 
     // Extract order message (optional)
     const orderMessage = body?.orderMessage && typeof body.orderMessage === "string"
@@ -286,6 +301,8 @@ export async function POST(req) {
           orderMessage: orderMessage || null,
           orderSource: "WEBSITE",
           ...cashback.orderFields,
+          ...soulBadges.orderFields,
+          stockStatus: "PENDING", // reduced once the payment arrives
 
           // Legacy fields for backward compatibility
           customer: {

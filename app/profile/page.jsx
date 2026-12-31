@@ -7,6 +7,8 @@ import ExchangeRequestModal from "../components/ExchangeRequestModal";
 import GlobalModal from "../components/GlobalModal";
 import MyWallet from "../components/MyWallet";
 import CashbackPopup from "../components/CashbackPopup";
+import MySoulBadges from "../components/MySoulBadges";
+import SoulBadgePopup from "../components/SoulBadgePopup";
 
 // Premium input styling classes
 const inputClassReadOnly =
@@ -1092,6 +1094,11 @@ export default function ProfilePage() {
             <MyWallet key={walletVersion} />
           </LuxuryAccordion>
 
+          {/* My SoulBadges Accordion */}
+          <LuxuryAccordion title="My SoulBadges" accordionKey="soulbadges">
+            <MySoulBadges />
+          </LuxuryAccordion>
+
           {/* Your Orders Accordion */}
           <LuxuryAccordion title="Your Orders" accordionKey="orders">
             <div className="space-y-4">
@@ -1340,6 +1347,7 @@ export default function ProfilePage() {
       />
 
       <CashbackPopup onDone={() => setWalletVersion((v) => v + 1)} />
+      <SoulBadgePopup />
 
       {/* Exchange Success Modal */}
       <ExchangeSuccessModal isOpen={showExchangeSuccess} onClose={() => setShowExchangeSuccess(false)} />

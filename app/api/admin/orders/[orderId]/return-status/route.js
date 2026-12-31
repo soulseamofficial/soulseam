@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { connectDB } from "@/app/lib/db";
 import Order from "@/app/models/Order";
 import { reverseOrderCashback } from "@/app/lib/cashback";
+import { reverseOrderBadges } from "@/app/lib/soulBadges";
 import { requireAdminAuth } from "@/app/lib/adminAuth";
 
 export async function PATCH(req, { params }) {
@@ -83,9 +84,10 @@ export async function PATCH(req, { params }) {
     // Update the order
     await Order.findByIdAndUpdate(orderId, { $set: updateData });
 
-    // Take back earned cashback and return spent cashback
+    // Take back earned cashback and SoulBadge, and return what was spent
     if (returnStatus === "COMPLETED" || updateData.refundStatus === "COMPLETED") {
       await reverseOrderCashback(orderId);
+      await reverseOrderBadges(orderId);
     }
 
     // Fetch updated order

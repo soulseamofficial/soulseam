@@ -10,6 +10,8 @@ import Link from "next/link";
 import MobileCheckoutHeader from "../components/MobileCheckoutHeader";
 import OrderSuccessModal from "../components/OrderSuccessModal";
 import CashbackPopup from "../components/CashbackPopup";
+import SoulBadgePopup from "../components/SoulBadgePopup";
+import CheckoutFreeProduct, { useFreeProduct } from "../components/CheckoutFreeProduct";
 import CheckoutCashback, { useCheckoutCashback } from "../components/CheckoutCashback";
 import { motion, useInView } from "framer-motion";
 
@@ -1125,6 +1127,7 @@ export default function CheckoutPage() {
   const [paymentMethod, setPaymentMethod] = useState("not_selected");
   const paymentButtonRef = useRef(null);
   const [razorpayLoading, setRazorpayLoading] = useState(false);
+  const [placingFreeOrder, setPlacingFreeOrder] = useState(false);
   const [deliveryCheck, setDeliveryCheck] = useState(null);
   const [deliveryCheckLoading, setDeliveryCheckLoading] = useState(false);
   const [deliveryCheckError, setDeliveryCheckError] = useState(null);
@@ -1440,7 +1443,12 @@ export default function CheckoutPage() {
     total,
     minPayable: paymentMethod === "cod" && codSettings.codAdvanceEnabled ? codSettings.codAdvanceAmount : 1,
   });
-  const payableTotal = total - cashback.discount;
+  // SoulBadge reward. It is never part of the totals above, which are only what the customer buys.
+  const freeProduct = useFreeProduct();
+  const isFreeOrder = itemsWithFinalPrice.length === 0 && Boolean(freeProduct.item);
+  const isCartEmpty = itemsWithFinalPrice.length === 0 && !freeProduct.item;
+  const freeProductPrice = freeProduct.item?.price || 0;
+  const payableTotal = isFreeOrder ? 0 : total - cashback.discount;
 
   async function handleApplyCoupon(code) {
     // Support both event (legacy) and direct code parameter
@@ -1774,7 +1782,7 @@ export default function CheckoutPage() {
   const isOTPVerified = form?.createAccount ? emailAccountCreated : true;
 
   // Allow continue - no OTP verification required
-  const canContinueToShipping = itemsWithFinalPrice.length > 0;
+  const canContinueToShipping = !isCartEmpty;
 
   async function handleContinue(e) {
     e.preventDefault();
@@ -1949,6 +1957,7 @@ export default function CheckoutPage() {
           discount,
           total,
           cashback: cashback.selection || undefined,
+          freeProduct: freeProduct.selection || undefined,
           paymentMethod: "COD",
           orderMessage: orderMessage || undefined,
         }),
@@ -2143,6 +2152,7 @@ export default function CheckoutPage() {
         discount,
         total,
         cashback: cashback.selection || undefined,
+        freeProduct: freeProduct.selection || undefined,
         paymentMethod: "COD",
         orderMessage: orderMessage || undefined,
       };
@@ -2191,6 +2201,40 @@ export default function CheckoutPage() {
           : "Could not place order. Please try again."
       );
       window?.alert?.("Could not create delivery/order. Please try again.");
+    }
+  }
+
+  // Only the free SoulBadge product in the cart: nothing to pay, so no payment method
+  async function handleFreeOrder() {
+    if (placingFreeOrder || !freeProduct.selection) return;
+    setPlacingFreeOrder(true);
+    setDeliveryCreationError(null);
+    try {
+      const res = await fetch("/api/checkout", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          shippingAddress,
+          items: [],
+          freeProduct: freeProduct.selection,
+          orderMessage: orderMessage || undefined,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setDeliveryCreationError(data?.message || "Could not place order. Please try again.");
+        return;
+      }
+      setOrderId(data.orderId);
+      setOrderNumber(data.orderNumber);
+      setSuccessPaymentMethod("FREE");
+      setOrderSuccess(true);
+      clearCart();
+      setStep(1);
+    } catch {
+      setDeliveryCreationError("Could not place order. Please try again.");
+    } finally {
+      setPlacingFreeOrder(false);
     }
   }
 
@@ -2266,6 +2310,7 @@ export default function CheckoutPage() {
           discount,
           total,
           cashback: cashback.selection || undefined,
+          freeProduct: freeProduct.selection || undefined,
           paymentMethod: "ONLINE",
           orderMessage: orderMessage || undefined,
         }),
@@ -3341,10 +3386,10 @@ export default function CheckoutPage() {
                         overflow-hidden group transition-all duration-300 ease-in-out cursor-pointer
                         tracking-widest text-[1.15rem] select-none
                         disabled:opacity-34 disabled:cursor-not-allowed
-                        ${itemsWithFinalPrice.length === 0 || deliveryBlocked ? "opacity-34 cursor-not-allowed pointer-events-none" : ""}
+                        ${isCartEmpty || deliveryBlocked ? "opacity-34 cursor-not-allowed pointer-events-none" : ""}
                       `}
                       onClick={async () => {
-                        if (itemsWithFinalPrice.length === 0 || deliveryBlocked) return;
+                        if (isCartEmpty || deliveryBlocked) return;
                         await upsertGuestUser(shippingAddress);
                         setStep(3);
                       }}
@@ -3352,7 +3397,7 @@ export default function CheckoutPage() {
                         fontFamily: "var(--font-body), sans-serif",
                       }}
                       disabled={
-                        itemsWithFinalPrice.length === 0 || deliveryBlocked
+                        isCartEmpty || deliveryBlocked
                       }
                     >
                       <span className="relative z-10 flex items-center transition-all duration-300 ease-in-out group-hover:text-white">
@@ -3387,8 +3432,21 @@ export default function CheckoutPage() {
                   <h2 className="mb-7 text-xl font-bold uppercase tracking-wide text-white/93">
                     Payment
                   </h2>
+                  {isFreeOrder && (
+                    <div className="mb-7 rounded-2xl border border-amber-300/30 bg-amber-300/5 p-5">
+                      <p className="mb-4 font-semibold text-white/90">Your SoulBadge reward covers this order. There is nothing to pay.</p>
+                      <button
+                        type="button"
+                        onClick={handleFreeOrder}
+                        disabled={placingFreeOrder}
+                        className="w-full rounded-full bg-gradient-to-r from-amber-200 to-amber-400 py-4 text-lg font-extrabold tracking-wider text-black transition-transform hover:scale-[1.01] disabled:opacity-50"
+                      >
+                        {placingFreeOrder ? "Placing your order..." : "Place Free Order (₹0)"}
+                      </button>
+                    </div>
+                  )}
                   {/* Payment Method Selection */}
-                  <div className="mb-7">
+                  <div className={isFreeOrder ? "hidden" : "mb-7"}>
                     <div className="flex flex-col gap-5 sm:flex-row sm:gap-6">
                       <PaymentMethodCard
                         icon={
@@ -3438,7 +3496,7 @@ export default function CheckoutPage() {
                   </div>
                   
                   {/* COD Advance Payment Notice */}
-                  {paymentMethod === "cod" && codSettings.codAdvanceEnabled && (
+                  {!isFreeOrder && paymentMethod === "cod" && codSettings.codAdvanceEnabled && (
                     <div className="mb-6 p-5 rounded-2xl bg-gradient-to-b from-amber-900/20 to-amber-800/10 border border-amber-500/30">
                       {!codAdvancePaid ? (
                         <div>
@@ -3476,7 +3534,7 @@ export default function CheckoutPage() {
                     </div>
                   )}
 
-                  <div className="flex flex-col gap-7 sm:gap-6 md:gap-6">
+                  <div className={isFreeOrder ? "hidden" : "flex flex-col gap-7 sm:gap-6 md:gap-6"}>
                     <button
                       ref={paymentButtonRef}
                       type="button"
@@ -3574,8 +3632,8 @@ export default function CheckoutPage() {
               `}>
                 Your Order
               </h2>
-              <div className="mb-8">
-                {itemsWithFinalPrice.length === 0 ? (
+              <div className={isFreeOrder ? "hidden" : "mb-8"}>
+                {isCartEmpty ? (
                   <div className="text-white/45 text-sm py-8 text-center min-h-[98px] flex items-center justify-center rounded-xl border border-white/12 bg-gradient-to-r from-black/70 via-black/60 to-black/90 font-semibold">
                     Your cart is empty.
                   </div>
@@ -3588,7 +3646,7 @@ export default function CheckoutPage() {
                   ))
                 )}
               </div>
-              <CouponDropdown
+              {!isFreeOrder && <CouponDropdown
                 activeCoupons={activeCoupons}
                 appliedCoupon={appliedCoupon}
                 appliedCouponCode={appliedCouponCode}
@@ -3598,12 +3656,13 @@ export default function CheckoutPage() {
                 onRemoveCoupon={handleRemoveCoupon}
                 loading={couponLoading}
                 authUser={authUser}
-              />
+              />}
               <CheckoutCashback cashback={cashback} />
+              <CheckoutFreeProduct free={freeProduct} />
               <div className={`my-8 border-t border-white/12 pt-6 space-y-4 text-[1.07rem] font-semibold leading-tight`}>
                 <div className="flex justify-between items-center">
                   <span className="text-white/85 font-bold">Subtotal</span>
-                  <span className="tracking-wider">₹{subtotal.toLocaleString()}</span>
+                  <span className="tracking-wider">₹{(subtotal + freeProductPrice).toLocaleString()}</span>
                 </div>
                 <div className="flex justify-between items-center">
                   <span className="text-white/70 font-semibold">Shipping</span>
@@ -3625,6 +3684,12 @@ export default function CheckoutPage() {
                       {cashback.selection.type === "COUPON" ? "Cashback Coupon" : "Wallet Cashback"}
                     </span>
                     <span>-₹{cashback.discount.toLocaleString()}</span>
+                  </div>
+                )}
+                {freeProduct.item && (
+                  <div className="flex justify-between items-center text-amber-300/90 font-bold">
+                    <span className="font-semibold tracking-wide">SoulBadge Reward (100% off)</span>
+                    <span className="whitespace-nowrap">-₹{freeProductPrice.toLocaleString()}</span>
                   </div>
                 )}
                 <div className={`flex items-center justify-between pt-3 mt-3 border-t border-white/15`}>
@@ -3772,6 +3837,7 @@ export default function CheckoutPage() {
       />
       {/* The webhook confirms the payment a few seconds later, so keep checking for the reward */}
       {orderSuccess && successPaymentMethod === "ONLINE" && <CashbackPopup waitForOrderId={orderId} />}
+      {orderSuccess && successPaymentMethod === "ONLINE" && <SoulBadgePopup waitForOrderId={orderId} />}
     </>
   );
 }

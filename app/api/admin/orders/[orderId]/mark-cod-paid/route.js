@@ -3,6 +3,7 @@ import { connectDB } from "@/app/lib/db";
 import { requireAdminAuth } from "@/app/lib/adminAuth";
 import Order from "@/app/models/Order";
 import { settleOrderCashback } from "@/app/lib/cashback";
+import { settleOrderBadges } from "@/app/lib/soulBadges";
 
 /**
  * PATCH /api/admin/orders/:orderId/mark-cod-paid
@@ -108,8 +109,9 @@ export async function PATCH(req, { params }) {
       );
     }
 
-    // COD orders earn their cashback now that the full amount has been collected
+    // COD orders earn their cashback and SoulBadge now that the full amount has been collected
     await settleOrderCashback(orderId);
+    await settleOrderBadges(orderId);
 
     return NextResponse.json({
       success: true,
