@@ -9,6 +9,7 @@ import MyWallet from "../components/MyWallet";
 import CashbackPopup from "../components/CashbackPopup";
 import MySoulBadges from "../components/MySoulBadges";
 import SoulBadgePopup from "../components/SoulBadgePopup";
+import TrackOrderModal from "../components/TrackOrderModal";
 
 // Premium input styling classes
 const inputClassReadOnly =
@@ -356,6 +357,7 @@ export default function ProfilePage() {
   // Orders state
   const [orders, setOrders] = useState([]);
   const [loadingOrders, setLoadingOrders] = useState(false);
+  const [trackedOrder, setTrackedOrder] = useState(null);
   const [payingOrderId, setPayingOrderId] = useState(null);
   
   // Exchange state
@@ -1179,16 +1181,9 @@ export default function ProfilePage() {
                               {order.paymentStatus || "PENDING"}
                             </span>
                           </div>
-                          {order.delhiveryTrackingUrl && (
-                            <a
-                              href={order.delhiveryTrackingUrl}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="text-blue-400 hover:text-blue-300 underline text-sm"
-                            >
-                              Track Order
-                            </a>
-                          )}
+                          <button type="button" onClick={() => setTrackedOrder(order)} className="track-open">
+                            Track Order
+                          </button>
                         </div>
                         {(order.paymentStatus || "PENDING") === "PENDING" && (order.paymentMethod || "") === "COD" &&
                           !order.isShipmentCreated && ["CREATED", "CONFIRMED"].includes(order.orderStatus || "CREATED") && (
@@ -1348,6 +1343,7 @@ export default function ProfilePage() {
 
       <CashbackPopup onDone={() => setWalletVersion((v) => v + 1)} />
       <SoulBadgePopup />
+      <TrackOrderModal isOpen={!!trackedOrder} onClose={() => setTrackedOrder(null)} order={trackedOrder} />
 
       {/* Exchange Success Modal */}
       <ExchangeSuccessModal isOpen={showExchangeSuccess} onClose={() => setShowExchangeSuccess(false)} />

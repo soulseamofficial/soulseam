@@ -1,10 +1,11 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { motion, useReducedMotion } from "framer-motion";
 import SoulBadgeIcon from "./SoulBadgeIcon";
 import FreeProductPicker from "./FreeProductPicker";
+import { useFreshData } from "./useFreshData";
 import { BADGES_PER_REWARD } from "../lib/soulBadgeRules";
 
 const formatDate = (value) =>
@@ -23,14 +24,16 @@ export default function MySoulBadges() {
   const [failed, setFailed] = useState(false);
   const [picking, setPicking] = useState(false);
 
-  useEffect(() => {
+  const load = useCallback(() => {
     fetch("/api/soulbadges", { credentials: "include" })
       .then((res) => res.json())
       .then((json) => (json?.success ? setData(json) : setFailed(true)))
       .catch(() => setFailed(true));
   }, []);
+  useEffect(() => load(), [load]);
+  useFreshData(load);
 
-  if (failed) return <div className="text-white/60 text-center py-8">Could not load your SoulBadges. Please refresh the page.</div>;
+  if (failed && !data) return <div className="text-white/60 text-center py-8">Could not load your SoulBadges. Please refresh the page.</div>;
   if (!data) return <div className="text-white/60 text-center py-8">Loading SoulBadges...</div>;
 
   const { totalBadges, available, redeemed, unlocked, remaining, current, badges, rewards } = data;
@@ -111,8 +114,8 @@ export default function MySoulBadges() {
               transition={{ type: "spring", stiffness: 170, damping: 14, delay: Math.min(i, 10) * 0.07 }}
             >
               <SoulBadgeIcon size={72} locked={b.status === "CANCELLED"} className="mx-auto" />
-              <p className="mt-1.5 text-xs font-bold text-white/90">{b.orderNumber}</p>
-              <p className="text-[11px] text-white/55">{b.status === "CANCELLED" ? "Order cancelled" : formatDate(b.createdAt)}</p>
+              <p className="mt-1.5 text-xs font-bold text-white/90">{b.orderNumber || "SoulSeam"}</p>
+              <p className="text-[11px] text-white/55">{b.status === "CANCELLED" ? (b.removedByAdmin ? "Removed by SoulSeam" : "Order cancelled") : formatDate(b.createdAt)}</p>
             </motion.div>
           ))}
           {!full && Array.from({ length: Math.min(remaining, BADGES_PER_REWARD) }, (_, i) => (
@@ -143,7 +146,7 @@ export default function MySoulBadges() {
         ))}
       </div>
       <p className="text-xs leading-relaxed text-white/50">
-        You get 1 SoulBadge for each order once it is fully paid. Rewards can not be exchanged for cash.
+        You get 1 SoulBadge for each order once it is delivered. Rewards can not be exchanged for cash.
       </p>
 
       {picking && (

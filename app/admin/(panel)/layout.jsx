@@ -1,7 +1,8 @@
 "use client";
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
+import AdminShipmentBell from "@/app/components/AdminShipmentBell";
 
 // Add simple fade-in-up animation utility class (from globals.css)
 // .animate-fade-in-up { animation: fade-in-up 0.7s ease-out forwards; }
@@ -16,6 +17,9 @@ export default function AdminLayout({ children }) {
     { name: "Exchange Orders", path: "/admin/orders/exchanges" },
     { name: "Deleted Orders", path: "/admin/orders/deleted" },
     { name: "Customers", path: "/admin/customers" },
+    { name: "Wallet Management", path: "/admin/rewards/wallets", heading: "Customer Rewards Management" },
+    { name: "SoulBadge Management", path: "/admin/rewards/badges" },
+    { name: "Reward History", path: "/admin/rewards/history", endsGroup: true },
     { name: "Reels", path: "/admin/reels" },
     { name: "Products", path: "/admin/products" },
     { name: "Reviews", path: "/admin/reviews" },
@@ -31,6 +35,8 @@ export default function AdminLayout({ children }) {
         });
 
         if (!res.ok) {
+          // E.g. a deleted admin: without this the login page would send them back here
+          if (res.status === 401) await fetch("/api/admin/logout", { method: "POST", credentials: "include" });
           router.replace("/admin/login");
         } else {
           setChecking(false);
@@ -64,6 +70,8 @@ export default function AdminLayout({ children }) {
       {/* Full screen gradient background */}
       <div className="fixed inset-0 bg-gradient-to-br from-black via-[#111] to-[#000] -z-10" />
       <div className="fixed inset-0 bg-[radial-gradient(circle_at_top,_#111_0%,_#000_60%)] -z-10" />
+
+      <AdminShipmentBell />
 
       {/* Logout button */}
       <button
@@ -100,8 +108,11 @@ export default function AdminLayout({ children }) {
 
         <nav className="space-y-3">
           {menu.map((item, idx) => (
+            <Fragment key={item.path}>
+            {item.heading && (
+              <p className="border-t border-white/15 pt-4 text-xs font-bold uppercase tracking-wider text-[#e8c98a]">{item.heading}</p>
+            )}
             <button
-              key={item.path}
               onClick={() => router.push(item.path)}
               className="w-full text-left px-4 py-3 rounded-xl bg-gradient-to-b from-white/10 to-white/0 border border-white/15 hover:border-white/30 hover:-translate-y-0.5 transition-all duration-300 text-white font-semibold shadow-[0_10px_32px_rgba(255,255,255,0.10)] animate-fade-in-up"
               style={{
@@ -111,6 +122,8 @@ export default function AdminLayout({ children }) {
             >
               {item.name}
             </button>
+            {item.endsGroup && <div className="border-t border-white/15" />}
+            </Fragment>
           ))}
         </nav>
       </aside>

@@ -6,19 +6,16 @@ import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
 import { showToast } from "./Toast";
 
 const DISMISSED_KEY = "soulseam_cashback_later";
-const POLL_EVERY_MS = 3000;
-const POLL_TIMES = 20;
 
 const COINS = [8, 20, 33, 47, 60, 72, 84, 93];
 
 /**
  * One-piece order: tells the customer the cashback was credited to the wallet.
  * Two or more pieces: lets the customer pick wallet or coupon.
- * @param {string} waitForOrderId - right after checkout: keep checking until this order's reward is ready
  * @param {Object} reward - show this reward directly instead of looking one up (My Wallet)
  * @param {Function} onDone - called after a claim or when the popup is closed
  */
-export default function CashbackPopup({ waitForOrderId = null, reward: givenReward = null, onDone }) {
+export default function CashbackPopup({ reward: givenReward = null, onDone }) {
   const [found, setFound] = useState(null);
   const [closed, setClosed] = useState(false);
   const [claiming, setClaiming] = useState(false);
@@ -32,8 +29,7 @@ export default function CashbackPopup({ waitForOrderId = null, reward: givenRewa
   useEffect(() => {
     if (givenReward) return;
     let stopped = false;
-    let timer;
-    const look = async (left) => {
+    const look = async () => {
       try {
         const res = await fetch("/api/wallet", { credentials: "include" });
         if (res.status === 401 || stopped) return; // guests have no wallet
@@ -42,21 +38,19 @@ export default function CashbackPopup({ waitForOrderId = null, reward: givenRewa
         const next = (data.rewards || []).find(
           (r) =>
             (r.status === "PENDING" || (r.status === "CREDITED_TO_WALLET" && r.autoCredited && !r.seen)) &&
-            (waitForOrderId ? r._id === waitForOrderId : !later.includes(r._id))
+            !later.includes(r._id)
         );
         if (stopped) return;
-        if (next) return setFound(next);
+        if (next) setFound(next);
       } catch {
-        // try again below
+        // it shows on the next visit, and in My Wallet
       }
-      if (waitForOrderId && left > 0 && !stopped) timer = setTimeout(() => look(left - 1), POLL_EVERY_MS);
     };
-    look(POLL_TIMES);
+    look();
     return () => {
       stopped = true;
-      clearTimeout(timer);
     };
-  }, [waitForOrderId, givenReward]);
+  }, [givenReward]);
 
   const close = useCallback(() => {
     if (credited) {
@@ -207,7 +201,7 @@ export default function CashbackPopup({ waitForOrderId = null, reward: givenRewa
                   </button>
                 </div>
                 <p className="mt-4 text-xs text-white/50">
-                  This order is already paid, so &quot;Use Now&quot; gives you a coupon for your next purchase.
+                  This order is already delivered, so &quot;Use Now&quot; gives you a coupon for your next purchase.
                 </p>
                 {error && <p className="mt-3 text-sm font-semibold text-rose-400" role="alert">{error}</p>}
               </>

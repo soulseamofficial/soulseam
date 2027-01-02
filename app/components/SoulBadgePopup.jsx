@@ -8,17 +8,13 @@ import SoulBadgeIcon from "./SoulBadgeIcon";
 import FreeProductPicker from "./FreeProductPicker";
 import { BADGES_PER_REWARD } from "../lib/soulBadgeRules";
 
-const POLL_EVERY_MS = 3000;
-const POLL_TIMES = 20;
-
 const cashbackPopupIsOpen = () => Boolean(document.getElementById("cashback-title"));
 
 /**
  * "You've earned a SoulBadge" and "You've unlocked a free product". Each is shown once.
- * @param {string} waitForOrderId - right after checkout: keep checking until this order's badge is ready
  * @param {Function} onDone - called when the popup is closed
  */
-export default function SoulBadgePopup({ waitForOrderId = null, onDone }) {
+export default function SoulBadgePopup({ onDone }) {
   const router = useRouter();
   const reduceMotion = useReducedMotion();
   const [data, setData] = useState(null);
@@ -33,30 +29,25 @@ export default function SoulBadgePopup({ waitForOrderId = null, onDone }) {
       if (cashbackPopupIsOpen()) timer = setTimeout(() => show(found), 400);
       else setData(found);
     };
-    const look = async (left) => {
+    const look = async () => {
       try {
         const res = await fetch("/api/soulbadges", { credentials: "include" });
         if (res.status === 401 || stopped) return; // guests have no badges
         const json = await res.json();
         const badges = (json.badges || []).filter((b) => b.status === "ACTIVE" && !b.seen);
         const rewards = (json.rewards || []).filter((r) => r.status === "AVAILABLE" && !r.seen);
-        const ready = waitForOrderId ? badges.some((b) => b._id === waitForOrderId) : badges.length + rewards.length > 0;
-        if (stopped) return;
-        if (ready) {
-          timer = setTimeout(() => show({ ...json, newBadges: badges, newRewards: rewards }), 1200);
-          return;
-        }
+        if (stopped || badges.length + rewards.length === 0) return;
+        timer = setTimeout(() => show({ ...json, newBadges: badges, newRewards: rewards }), 1200);
       } catch {
-        // try again below
+        // it shows on the next visit, and in My SoulBadges
       }
-      if (waitForOrderId && left > 0 && !stopped) timer = setTimeout(() => look(left - 1), POLL_EVERY_MS);
     };
-    look(POLL_TIMES);
+    look();
     return () => {
       stopped = true;
       clearTimeout(timer);
     };
-  }, [waitForOrderId]);
+  }, []);
 
   const close = useCallback(() => {
     if (data) {

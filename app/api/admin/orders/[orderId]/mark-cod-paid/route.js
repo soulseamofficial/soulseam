@@ -109,7 +109,7 @@ export async function PATCH(req, { params }) {
       );
     }
 
-    // COD orders earn their cashback and SoulBadge now that the full amount has been collected
+    // Cashback and SoulBadge are given on delivery; this only picks up what was missed
     await settleOrderCashback(orderId);
     await settleOrderBadges(orderId);
 

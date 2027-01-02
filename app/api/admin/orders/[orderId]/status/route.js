@@ -5,6 +5,10 @@ import Order from "@/app/models/Order";
 import { reverseOrderCashback } from "@/app/lib/cashback";
 import { reverseOrderBadges } from "@/app/lib/soulBadges";
 import { cancelUnshippedOrder, settleOrderStock } from "@/app/lib/orderStock";
+import { notifyOrderConfirmed } from "@/app/lib/notifications/orderConfirmation";
+import { recordYearlyCustomer } from "@/app/lib/yearlyCustomers";
+import { rewardDeliveredOrder } from "@/app/lib/deliveryRewards";
+import { autoCreateShipment } from "@/app/lib/shipments";
 
 export async function PATCH(req, { params }) {
   try {
@@ -75,11 +79,22 @@ export async function PATCH(req, { params }) {
       await reverseOrderBadges(orderId);
     } else {
       await settleOrderStock(orderId); // an admin order that is confirmed now
+      if (order.orderStatus === "CREATED") {
+        await notifyOrderConfirmed(orderId);
+        await autoCreateShipment(orderId); // only if it is now confirmed and prepaid
+      }
+      if (orderStatus === "DELIVERED") await rewardDeliveredOrder(orderId); // first-time cashback and SoulBadge
     }
+    await recordYearlyCustomer(orderId);
+
+    // Read again: an automatic shipment may have been created meanwhile
+    const shipped = orderStatus === "CANCELLED" && (await Order.exists({ _id: orderId, isShipmentCreated: true }));
 
     return NextResponse.json({
       success: true,
-      message: `Order status updated to ${orderStatus}${stockReturned ? ". Stock was added back." : ""}`,
+      message: `Order status updated to ${orderStatus}${stockReturned ? ". Stock was added back." : ""}${
+        shipped ? " A shipment was already created. Cancel it in Delhivery too." : ""
+      }`,
       stockReturned,
       deliveredAt: updateData.deliveredAt || order.deliveredAt,
     });

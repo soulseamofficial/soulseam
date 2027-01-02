@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, useRef } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { showToast } from "@/app/components/Toast";
 
 // Select All Checkbox Component
@@ -329,6 +329,8 @@ export default function AdminCustomersPage() {
   const [filterType, setFilterType] = useState(""); // "", "USER", "GUEST"
   const [ordersFilter, setOrdersFilter] = useState(""); // "", "withOrders", "noOrders"
   const [dateFilter, setDateFilter] = useState(""); // "", "today", "last7days", "last30days", "thisYear"
+  const [yearFilter, setYearFilter] = useState(useSearchParams().get("year") || ""); // "", "2027", "2026", ...
+  const [years, setYears] = useState([]);
   const [showDeleted, setShowDeleted] = useState(false);
   const [selectedCustomers, setSelectedCustomers] = useState([]);
   const [showDeleteModal, setShowDeleteModal] = useState(false);
@@ -349,7 +351,8 @@ export default function AdminCustomersPage() {
     type = filterType,
     orders = ordersFilter,
     date = dateFilter,
-    deleted = showDeleted
+    deleted = showDeleted,
+    year = yearFilter
   ) => {
     try {
       setLoading(true);
@@ -365,6 +368,7 @@ export default function AdminCustomersPage() {
       if (orders) params.append("ordersFilter", orders);
       if (date) params.append("dateFilter", date);
       if (deleted) params.append("showDeleted", "true");
+      if (year) params.append("year", year);
 
       const res = await fetch(`/api/admin/customers?${params.toString()}`, {
         credentials: "include",
@@ -391,7 +395,14 @@ export default function AdminCustomersPage() {
 
   useEffect(() => {
     fetchCustomers(1, search, sortBy, sortOrder, filterType, ordersFilter, dateFilter, showDeleted);
-  }, [sortBy, sortOrder, filterType, ordersFilter, dateFilter, showDeleted]);
+  }, [sortBy, sortOrder, filterType, ordersFilter, dateFilter, showDeleted, yearFilter]);
+
+  useEffect(() => {
+    fetch("/api/admin/stats/yearly", { credentials: "include" })
+      .then((res) => res.json())
+      .then((data) => setYears(data.years?.map((y) => String(y.year)) || []))
+      .catch((err) => console.error("Error fetching years:", err));
+  }, []);
 
   const handleSearch = (e) => {
     e.preventDefault();
@@ -416,11 +427,12 @@ export default function AdminCustomersPage() {
     setOrdersFilter("");
     setDateFilter("");
     setShowDeleted(false);
+    setYearFilter("");
     setSearch("");
-    fetchCustomers(1, "", sortBy, sortOrder, "", "", "", false);
+    fetchCustomers(1, "", sortBy, sortOrder, "", "", "", false, "");
   };
 
-  const hasActiveFilters = filterType || ordersFilter || dateFilter || showDeleted || search;
+  const hasActiveFilters = filterType || ordersFilter || dateFilter || showDeleted || yearFilter || search;
 
   const handleSelectCustomer = (customerId, checked) => {
     if (checked) {
@@ -551,6 +563,22 @@ export default function AdminCustomersPage() {
               <option value="">All</option>
               <option value="withOrders">With Orders</option>
               <option value="noOrders">No Orders</option>
+            </select>
+          </div>
+
+          {/* Year Filter: customers with a confirmed order in that year */}
+          <div className="flex items-center gap-2">
+            <label htmlFor="customer-year" className="text-sm text-white/70">Ordered in:</label>
+            <select
+              id="customer-year"
+              value={yearFilter}
+              onChange={(e) => setYearFilter(e.target.value)}
+              className="px-4 py-2 rounded-lg bg-white/10 border border-white/20 text-white focus:outline-none focus:border-white/40 transition"
+            >
+              <option value="">All Years</option>
+              {(yearFilter && !years.includes(yearFilter) ? [yearFilter, ...years] : years).map((y) => (
+                <option key={y} value={y}>{y}</option>
+              ))}
             </select>
           </div>
 
@@ -709,7 +737,7 @@ export default function AdminCustomersPage() {
             <div className="font-bold text-white/90">Phone</div>
             <div className="font-bold text-white/90">Customer Type</div>
             <div className="font-bold text-white/90">Registered On</div>
-            <div className="font-bold text-white/90">Orders Count</div>
+            <div className="font-bold text-white/90">{yearFilter ? `Orders in ${yearFilter}` : "Orders Count"}</div>
             <div className="font-bold text-white/90">Actions</div>
           </div>
 

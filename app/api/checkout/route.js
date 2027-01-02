@@ -9,6 +9,9 @@ import Settings from "@/app/models/Settings";
 import { getAuthUserFromCookies } from "@/app/lib/auth";
 import { isPincodeBlocked, NOT_DELIVERABLE_MESSAGE } from "@/app/lib/delhivery";
 import { reduceStockForOrderItems } from "@/app/lib/stockManager";
+import { notifyOrderConfirmed } from "@/app/lib/notifications/orderConfirmation";
+import { recordYearlyCustomer } from "@/app/lib/yearlyCustomers";
+import { autoCreateShipment } from "@/app/lib/shipments";
 import { getNextOrderNumber } from "@/app/lib/getNextOrderNumber";
 import mongoose from "mongoose";
 import crypto from "crypto";
@@ -216,6 +219,9 @@ export async function POST(req) {
         orderMessage: typeof body?.orderMessage === "string" ? body.orderMessage.trim().substring(0, 250) : null,
       });
       if (error) return NextResponse.json({ success: false, message: error }, { status: 400 });
+      await recordYearlyCustomer(freeOrder._id);
+      await notifyOrderConfirmed(freeOrder._id);
+      await autoCreateShipment(freeOrder._id);
       return NextResponse.json(
         {
           success: true,
@@ -576,6 +582,10 @@ export async function POST(req) {
             orderId: order._id.toString(),
           });
           
+          await recordYearlyCustomer(order._id);
+          await notifyOrderConfirmed(order._id);
+          await autoCreateShipment(order._id, `Stock problem: ${stockResult.errors?.join(", ") || "please check the stock"}.`);
+
           // Return success but with a warning about stock
           return NextResponse.json(
             {
@@ -780,8 +790,10 @@ export async function POST(req) {
 
     await settleOrderCashback(order._id);
     await settleOrderBadges(order._id);
+    await recordYearlyCustomer(order._id);
+    await notifyOrderConfirmed(order._id);
+    await autoCreateShipment(order._id); // prepaid only; the admin decides for COD
 
-    // Shipment creation is now handled by admin - removed from checkout flow
 
     console.log("🎉 CHECKOUT SUCCESS - Returning response", {
       orderId: order._id.toString(),

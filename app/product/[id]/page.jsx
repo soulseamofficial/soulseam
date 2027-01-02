@@ -10,6 +10,7 @@ import "swiper/css";
 import "swiper/css/pagination";
 import ReviewSection from "@/app/components/ReviewSection";
 import SocialProof from "@/app/components/SocialProof";
+import { gsap, useMotion } from "@/app/components/motion/useMotion";
 
 // ICONS
 function IconCheck() {
@@ -387,6 +388,28 @@ export default function ProductPage() {
 
   // SCROLL REFS FOR MOBILE FLOW
   const detailsRef = useRef(null);
+  const pageRef = useRef(null);
+
+  // Opening animation, once the product has loaded
+  useMotion(
+    pageRef,
+    (page) => {
+      const from = (name, vars) =>
+        gsap.from(page.querySelector(`[data-motion="${name}"]`), {
+          opacity: 0,
+          duration: 1,
+          ease: "power3.out",
+          clearProps: "transform,opacity",
+          ...vars,
+        });
+      gsap.set(page.querySelectorAll("[data-motion]"), { transitionProperty: "none" });
+      from("photo", { x: -40 });
+      from("info", { x: 40, delay: 0.12 });
+      from("photo-phone", { scale: 1.08 });
+      from("info-phone", { y: 36, delay: 0.15 });
+    },
+    loading ? "" : product?._id
+  );
 
   // Helper: is window "mobile"? (tailwind md = 768px)
   const [isMobile, setIsMobile] = useState(false);
@@ -603,7 +626,7 @@ export default function ProductPage() {
   // --- MOBILE-IMAGE-FIRST, LUXURY SCROLL-TO-DETAILS LAYOUT ---
   return (
     // eslint-disable-next-line
-    <main className="relative w-full min-h-screen bg-gradient-to-b from-black via-[#0a0a0a] to-black">
+    <main ref={pageRef} className="relative w-full min-h-screen bg-gradient-to-b from-black via-[#0a0a0a] to-black">
       {/* --- MOBILE PRODUCT IMAGE SECTION IN FLOW, 75vh, NOT FIXED, Back Btn overlays image --- */}
       <div className="md:hidden w-full relative group/image-container" style={{ minHeight: "75vh" }}>
         <div className="w-full h-[75vh] relative rounded-b-3xl overflow-hidden bg-black">
@@ -611,6 +634,7 @@ export default function ProductPage() {
           <LuxuryBackButton fixed isMobile={isMobile} />
           {/* Swiper for mobile image sliding */}
           <Swiper
+            data-motion="photo-phone"
             modules={[Pagination]}
             slidesPerView={1}
             spaceBetween={0}
@@ -673,7 +697,7 @@ export default function ProductPage() {
       >
         {/* Ambient glow overlay */}
         <div className="absolute inset-0 pointer-events-none bg-[radial-gradient(ellipse_at_top,_rgba(255,255,255,0.14)_0%,_rgba(0,0,0,0.92)_55%)] rounded-t-3xl"></div>
-        <div className="relative z-10 w-full max-w-lg mx-auto">
+        <div data-motion="info-phone" className="relative z-10 w-full max-w-lg mx-auto">
           {/* Headline + Price */}
           <div className="text-center mb-4">
             <h1 className="font-extrabold text-[2.2rem] leading-tight text-balance text-white mb-3 tracking-tight mt-3 drop-shadow-[0_1px_16px_rgba(255,255,255,0.09)]">
@@ -694,7 +718,7 @@ export default function ProductPage() {
             )}
             {product.cashback && (
               <p className="text-sm font-semibold text-amber-300/90 mb-3">
-                Buy this {product.cashback.label} and get ₹{product.cashback.amount} cashback!
+                Buy this {product.cashback.label} and get ₹{product.cashback.amount} cashback on your first order!
               </p>
             )}
             <div className="flex items-center justify-center gap-2 mb-3">
@@ -904,7 +928,7 @@ export default function ProductPage() {
         {/* BG luxury vizual - REMOVED LIGHT GRADIENTS */}
         <LuxuryBackButton />
         {/* PRODUCT IMAGE (LEFT) */}
-        <section className="relative z-10 flex-1 flex justify-end items-stretch max-w-[56vw]">
+        <section data-motion="photo" className="relative z-10 flex-1 flex justify-end items-stretch max-w-[56vw]">
           <div className={"relative h-full w-full flex flex-col justify-center items-center"} style={{minWidth: 0}}>
             <div className={
               [
@@ -980,7 +1004,7 @@ export default function ProductPage() {
         </section>
 
         {/* PRODUCT INFO (RIGHT) */}
-        <section className="relative flex-[1.15] flex flex-col px-4 md:px-12 pt-7 md:pt-12 justify-between z-10 min-w-[340px]">
+        <section data-motion="info" className="relative flex-[1.15] flex flex-col px-4 md:px-12 pt-7 md:pt-12 justify-between z-10 min-w-[340px]">
           <div className={"group w-full max-w-2xl mx-auto rounded-3xl px-6 py-8 mb-5 " + glassCard}>
             {/* Inner glow overlay */}
             <div className={glassCardInner}></div>
@@ -1005,7 +1029,7 @@ export default function ProductPage() {
               )}
               {product.cashback && (
                 <p className="text-base font-semibold text-amber-300/90 mb-3">
-                  Buy this {product.cashback.label} and get ₹{product.cashback.amount} cashback!
+                  Buy this {product.cashback.label} and get ₹{product.cashback.amount} cashback on your first order!
                 </p>
               )}
               <div className="flex items-center justify-center gap-3 mb-3">

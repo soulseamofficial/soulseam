@@ -44,6 +44,10 @@ const UserSchema = new mongoose.Schema(
     orderCount: { type: Number, default: 0 },
     firstOrderCouponUsed: { type: Boolean, default: false },
 
+    // First-time cashback, once per customer: the delivered order that used it. See lib/cashback.js
+    cashbackClaimedOrderId: { type: mongoose.Schema.Types.ObjectId, ref: "Order" },
+    cashbackClaimedAt: { type: Date },
+
     // Address book (unlimited)
     addresses: { type: [AddressSchema], default: [] },
 

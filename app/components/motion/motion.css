@@ -1,0 +1,375 @@
+/* Styles for the motion components. Everything is readable without JavaScript motion. */
+
+/* globals.css gives every element a transition on phones, which fights with GSAP. */
+.split-word,
+.rack-item,
+.rack-shade,
+.rack-caption > :not(a) {
+  transition-property: none;
+}
+
+/* ----- Headings that rise word by word ----- */
+.split-mask {
+  display: inline-block;
+  overflow: hidden;
+  vertical-align: bottom;
+  /* Room for letters like "g" and "y" */
+  padding-bottom: 0.16em;
+  margin-bottom: -0.16em;
+}
+
+.split-word {
+  display: inline-block;
+}
+
+/* ----- Page opening (runs before JavaScript loads) ----- */
+.motion-rise {
+  animation: motion-rise 1.2s cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation-delay: var(--rise-delay, 0s);
+}
+
+@keyframes motion-rise {
+  from {
+    opacity: 0;
+    transform: translateY(40px);
+  }
+}
+
+/* ----- Light sweep across product photos on hover ----- */
+.motion-sheen::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  pointer-events: none;
+  background: linear-gradient(105deg, transparent 40%, rgba(232, 201, 138, 0.28) 50%, transparent 60%);
+  transform: translateX(-100%);
+}
+
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .group:hover .motion-sheen::after {
+    transform: translateX(100%);
+    transition: transform 1.1s cubic-bezier(0.16, 1, 0.3, 1);
+  }
+}
+
+/* ----- Collection showcase: normal sideways row ----- */
+.rack {
+  --gold: #c9a45c;
+  --gold-light: #e8c98a;
+  --card-width: min(62vw, 300px);
+  position: relative;
+  background: #000;
+  color: #fff;
+}
+
+.rack-stage {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding-top: 3rem;
+  background: radial-gradient(ellipse 70% 55% at 50% 45%, #241d12 0%, #0b0906 55%, #000 100%);
+}
+
+.rack-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  max-width: 80rem;
+  margin: 0 auto;
+  padding: 0 1.25rem;
+}
+
+.rack-title {
+  white-space: nowrap;
+  font-size: clamp(1.75rem, 4vw, 3rem);
+  font-weight: 600;
+  line-height: 1.1;
+}
+
+.rack-controls {
+  display: none;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.rack-controls button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  border: 1px solid rgba(232, 201, 138, 0.4);
+  border-radius: 999px;
+  color: var(--gold-light);
+  cursor: pointer;
+}
+
+.rack-controls button:hover {
+  background: var(--gold-light);
+  color: #000;
+}
+
+.rack-counter {
+  margin-right: 0.5rem;
+  white-space: nowrap;
+  color: var(--gold-light);
+  font-size: 0.8rem;
+  letter-spacing: 0.2em;
+  font-variant-numeric: tabular-nums;
+}
+
+.rack-view {
+  position: relative;
+  margin-top: 1.25rem;
+}
+
+.rack-ghost {
+  position: absolute;
+  inset: 0;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--font-display), serif;
+  font-size: 19vw;
+  line-height: 1;
+  white-space: nowrap;
+  color: rgba(201, 164, 92, 0.07);
+  pointer-events: none;
+  user-select: none;
+}
+
+.rack-rail {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 6px;
+  background: linear-gradient(180deg, #f3dca8 0%, var(--gold) 45%, #6d5426 100%);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.7);
+}
+
+.rack-items {
+  position: relative;
+  display: flex;
+  gap: 1.5rem;
+  margin: 0;
+  padding: 0 1.25rem 2.5rem;
+  list-style: none;
+  overflow-x: auto;
+  scroll-snap-type: x proximity;
+}
+
+.rack-item {
+  flex: 0 0 auto;
+  width: var(--card-width);
+  scroll-snap-align: center;
+}
+
+.rack-link {
+  display: block;
+}
+
+.rack-hanger {
+  display: block;
+  width: 46%;
+  margin: 0 auto -2px;
+  color: var(--gold);
+}
+
+.rack-photo {
+  position: relative;
+  display: block;
+  aspect-ratio: 2 / 3;
+  overflow: hidden;
+  border-radius: 6px;
+  background: #15120c;
+  box-shadow: 0 30px 60px -18px rgba(0, 0, 0, 0.9), 0 0 0 1px rgba(232, 201, 138, 0.18);
+}
+
+.rack-photo img {
+  object-fit: cover;
+}
+
+.rack-shade {
+  position: absolute;
+  inset: 0;
+  background: #000;
+  opacity: 0;
+}
+
+.rack-item-details {
+  padding-top: 1rem;
+  text-align: center;
+}
+
+.rack-name {
+  font-size: clamp(1.25rem, 2.6vw, 2.1rem);
+  font-weight: 600;
+  line-height: 1.15;
+}
+
+.rack-price {
+  margin-top: 0.35rem;
+  color: var(--gold-light);
+  font-size: 0.95rem;
+  letter-spacing: 0.08em;
+}
+
+.rack-button {
+  display: inline-block;
+  margin-top: 0.75rem;
+  padding: 0.65rem 1.5rem;
+  border: 1px solid var(--gold);
+  border-radius: 999px;
+  color: #fff;
+  font-size: 0.8rem;
+  font-weight: 500;
+  letter-spacing: 0.06em;
+  transition: background-color 0.3s, color 0.3s;
+}
+
+.rack-button:hover {
+  background: var(--gold-light);
+  color: #000;
+}
+
+.rack-captions {
+  display: none;
+}
+
+.rack-strip {
+  position: relative;
+  overflow: hidden;
+  background: var(--gold);
+  color: #000;
+}
+
+.rack-strip-track {
+  display: flex;
+  width: max-content;
+  padding: 0.6rem 0;
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.rack-strip-note::after {
+  content: "◆";
+  margin: 0 1.5rem;
+  font-size: 0.5rem;
+  vertical-align: middle;
+}
+
+/* ----- Collection showcase: moved by mouse or swipe ----- */
+.rack.is-live .rack-stage {
+  /* The tallest photo that fits between the rail and the product name */
+  --card-width: min(70vw, calc((100svh - 24rem) / 1.7));
+  height: 100vh;
+  height: 100svh;
+  /* Not "hidden": focusing a piece at the side would scroll the stage */
+  overflow: clip;
+  /* Clears the sticky site header */
+  padding-top: 5rem;
+}
+
+.rack.is-live .rack-controls {
+  display: flex;
+}
+
+.rack.is-live .rack-ghost {
+  display: flex;
+}
+
+.rack.is-live .rack-view {
+  touch-action: pan-y;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+.rack.is-live .rack-items {
+  position: absolute;
+  inset: 0;
+  display: block;
+  padding: 0;
+  overflow: visible;
+  perspective: 1300px;
+  perspective-origin: 50% 40%;
+}
+
+.rack.is-live .rack-item {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  margin-left: calc(var(--card-width) / -2);
+  transform-origin: 50% 0;
+  will-change: transform;
+}
+
+.rack.is-live .rack-item-details {
+  display: none;
+}
+
+.rack.is-live .rack-captions {
+  position: relative;
+  display: block;
+  flex: 0 0 auto;
+  height: 10.5rem;
+}
+
+.rack-caption {
+  position: absolute;
+  inset: 0;
+  padding: 0.75rem 1.25rem 0;
+  text-align: center;
+  visibility: hidden;
+}
+
+.rack-caption.is-active {
+  visibility: visible;
+}
+
+@media (max-width: 479px) {
+  .rack-counter {
+    display: none;
+  }
+}
+
+@media (min-width: 640px) {
+  .rack.is-live .rack-stage {
+    padding-top: 6rem;
+  }
+}
+
+/* ----- Motion that only runs when the visitor allows it ----- */
+@media (prefers-reduced-motion: no-preference) {
+  /* Hidden until GSAP brings it in, so it does not flash first */
+  .motion-wait {
+    opacity: 0;
+  }
+
+  .rack-strip-track {
+    animation: rack-strip 40s linear infinite;
+  }
+}
+
+@keyframes rack-strip {
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  .motion-rise,
+  .animate-float {
+    animation: none !important;
+  }
+}

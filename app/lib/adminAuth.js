@@ -1,5 +1,6 @@
 import { connectDB } from "./db";
 import Admin from "../models/Admin";
+import { readAdminToken } from "./adminToken";
 
 /**
  * Get admin token from cookies in API routes
@@ -27,14 +28,12 @@ export async function getAdminToken(req) {
  * Returns null if invalid or admin doesn't exist
  */
 export async function verifyAdminToken(token) {
-  if (!token) return null;
+  const adminId = token && readAdminToken(token);
+  if (!adminId) return null;
   
   try {
     await connectDB();
-    const admin = await Admin.findById(token);
-    if (!admin) {
-      console.warn(`[Admin Auth] Invalid admin token: ${token}`);
-    }
+    const admin = await Admin.findById(adminId);
     return admin;
   } catch (err) {
     console.error("[Admin Auth] Token verification error:", err);

@@ -13,10 +13,11 @@ export async function POST(req) {
 
     const user = await getAuthUserFromCookies();
     const summary = user ? await getWalletSummary(user._id) : null;
+    const canEarn = !summary || summary.firstCashback.status === "ELIGIBLE"; // once per customer
     return NextResponse.json({
       success: true,
       loggedIn: Boolean(user),
-      earnAmount: earn?.amount || 0,
+      earnAmount: (canEarn && earn?.amount) || 0,
       earnMode: earn?.mode || null,
       balance: summary?.balance || 0,
       coupons: (summary?.rewards || [])

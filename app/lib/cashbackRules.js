@@ -1,7 +1,9 @@
 /**
  * Cashback rules. Change amounts here only.
- * One eligible piece in an order: its own amount, added to the wallet automatically.
- * Two or more eligible pieces: one flat reward, and the customer chooses wallet or coupon.
+ * Once per customer, for the first delivered order with a T-shirt or shirt in it.
+ * The amount is the highest one in the order, never multiplied by the quantity.
+ * One eligible piece: added to the wallet automatically.
+ * Two or more eligible pieces: the customer chooses wallet or coupon.
  */
 export const CASHBACK_RULES = {
   types: {
@@ -9,7 +11,6 @@ export const CASHBACK_RULES = {
     SHIRT: { label: "Shirt", amount: 250 },
   },
   multiMinPieces: 2,
-  multiAmount: 250,
   couponValidDays: null, // null = the coupon never expires
 };
 
@@ -22,6 +23,7 @@ export function getCashbackType({ name, category } = {}) {
     if (/\bshirts?\b/.test(value)) return "SHIRT";
     return null;
   };
+  if (CASHBACK_RULES.types[category]) return category; // already worked out, saved on an order
   return fromText(category) || fromText(name);
 }
 
@@ -48,8 +50,9 @@ export function calculateOrderCashback(lines) {
   const pieces = products.reduce((sum, line) => sum + line.quantity, 0);
 
   if (pieces === 0) return null;
-  if (pieces >= CASHBACK_RULES.multiMinPieces) {
-    return { amount: CASHBACK_RULES.multiAmount, mode: "CHOICE", products };
-  }
-  return { amount: CASHBACK_RULES.types[products[0].category].amount, mode: "AUTO", products };
+  return {
+    amount: Math.max(...products.map((line) => CASHBACK_RULES.types[line.category].amount)),
+    mode: pieces >= CASHBACK_RULES.multiMinPieces ? "CHOICE" : "AUTO",
+    products,
+  };
 }

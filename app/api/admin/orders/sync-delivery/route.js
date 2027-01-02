@@ -2,6 +2,8 @@ import { NextResponse } from "next/server";
 import { connectDB } from "@/app/lib/db";
 import { requireAdminAuth } from "@/app/lib/adminAuth";
 import { trackShipments } from "@/app/lib/delhivery";
+import { rewardDeliveredOrder } from "@/app/lib/deliveryRewards";
+import { runAfterResponse } from "@/app/lib/runAfterResponse";
 import Order from "@/app/models/Order";
 
 const BATCH_SIZE = 50; // orders per request
@@ -42,6 +44,7 @@ export async function POST(req) {
 
     const tracked = await trackShipments(orders.map((o) => o.delhiveryWaybill));
 
+    const delivered = [];
     await Promise.all(
       orders.map(async (order) => {
         const info = tracked.get(order.delhiveryWaybill);
@@ -58,13 +61,20 @@ export async function POST(req) {
         if (info?.deliveryStatus === "IN_TRANSIT") {
           await Order.updateOne({ _id: order._id, orderStatus: "CONFIRMED" }, { $set: { orderStatus: "SHIPPED" } });
         } else if (info?.deliveryStatus === "DELIVERED") {
-          await Order.updateOne(
+          const changed = await Order.updateOne(
             { _id: order._id, orderStatus: { $in: ["CONFIRMED", "SHIPPED"] } },
             { $set: { orderStatus: "DELIVERED", deliveredAt: order.deliveredAt || info.at || new Date() } }
           );
+          if (changed.modifiedCount) delivered.push(order._id);
         }
       })
     );
+
+    if (delivered.length > 0) {
+      await runAfterResponse(async () => {
+        for (const id of delivered) await rewardDeliveredOrder(id); // first-time cashback and SoulBadge
+      });
+    }
 
     const updated = await Order.find({ _id: { $in: orders.map((o) => o._id) } })
       .select("orderStatus deliveredAt delivery_status delhiveryDeliveryStatus delhiveryStatusLocation delhiveryStatusAt delhiverySyncedAt")

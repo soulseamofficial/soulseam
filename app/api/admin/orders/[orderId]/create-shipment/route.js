@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { connectDB } from "@/app/lib/db";
 import { requireAdminAuth } from "@/app/lib/adminAuth";
 import Order from "@/app/models/Order";
-import { sendOrderToDelhivery } from "@/app/lib/delhivery";
+import { createShipment } from "@/app/lib/shipments";
 import { isReadyToShip } from "@/app/lib/shippingRules";
 
 /**
@@ -13,7 +13,7 @@ import { isReadyToShip } from "@/app/lib/shippingRules";
  * - Hard safety checks: Order exists, payment allows shipping (see isReadyToShip)
  * - Atomic locking: Prevents double clicks and race conditions
  * - Lock release on failure: Prevents permanent blocking
- * - Manual-only: Shipment NEVER auto-created after payment
+ * - Used for COD, and for prepaid orders whose automatic shipment was held or failed (lib/shipments.js)
  */
 export async function POST(req, { params }) {
   try {
@@ -59,164 +59,37 @@ export async function POST(req, { params }) {
       );
     }
 
-    // STEP 4: ATOMIC LOCK (CRITICAL - Prevents double clicks from admin)
-    const lockedOrder = await Order.findOneAndUpdate(
-      {
-        _id: orderId,
-        isShipmentCreated: false
-      },
-      {
-        isShipmentCreated: true
-      },
-      { new: true }
-    );
+    // Locks the order, calls Delhivery and saves the waybill, or releases the lock on failure
+    const result = await createShipment(orderId);
 
-    if (!lockedOrder) {
+    if (result.locked) {
       return NextResponse.json(
         { success: false, message: "Shipment already processed" },
         { status: 200 }
       );
     }
 
-    try {
-      // STEP 5: CALL DELHIVERY
-      const delhiveryResponse = await sendOrderToDelhivery(lockedOrder);
-
-      if (delhiveryResponse?.success) {
-        // STEP 7: SAVE AWB (Success path)
-        const updateData = {
-          delhiveryAWB: delhiveryResponse.waybill,
-          delivery_status: "CREATED",
-          courierResponse: delhiveryResponse,
-          delhiveryWaybill: delhiveryResponse.waybill,
-          delhiveryCourierName: delhiveryResponse.courier_name,
-          delhiveryDeliveryStatus: delhiveryResponse.delivery_status,
-          delhiveryTrackingUrl: delhiveryResponse.tracking_url,
-          delhiverySent: true,
-          delhiveryError: null,
-          delivery_provider: "DELHIVERY",
-          delhiveryTrackingId: delhiveryResponse.waybill,
-          delhiveryPartner: delhiveryResponse.courier_name,
-        };
-
-        await Order.updateOne(
-          { _id: orderId },
-          { $set: updateData }
-        );
-
-        console.log("✅ Shipment created successfully:", {
-          orderId: lockedOrder._id,
-          waybill: delhiveryResponse.waybill,
-          isMock: delhiveryResponse.isMock || false,
-        });
-
-        return NextResponse.json({
-          success: true,
-          message: "Shipment created successfully",
-          shipment: {
-            waybill: delhiveryResponse.waybill,
-            awb: delhiveryResponse.waybill,
-            trackingUrl: delhiveryResponse.tracking_url,
-            courierName: delhiveryResponse.courier_name,
-            deliveryStatus: delhiveryResponse.delivery_status,
-            isMock: delhiveryResponse.isMock || false,
-          },
-        });
-      } else {
-        // STEP 6: IF API FAILS → RELEASE LOCK (VERY IMPORTANT)
-        await Order.updateOne(
-          { _id: orderId },
-          { isShipmentCreated: false }
-        );
-
-        // Extract error message
-        const errorMessage = 
-          delhiveryResponse?.error ||
-          "Shipment creation failed";
-
-        // Store error for admin visibility
-        await Order.updateOne(
-          { _id: orderId },
-          {
-            $set: {
-              delhiveryError: errorMessage,
-              delhiverySent: false,
-              delivery_status: "FAILED",
-            }
-          }
-        );
-
-        console.error("❌ Failed to create shipment (lock released):", {
-          orderId: lockedOrder._id,
-          error: errorMessage,
-        });
-
-        return NextResponse.json(
-          {
-            success: false,
-            error: errorMessage,
-            details: delhiveryResponse?.rawResponse || delhiveryResponse,
-          },
-          { status: 500 }
-        );
-      }
-    } catch (delhiveryError) {
-      // STEP 6: IF API FAILS → RELEASE LOCK (VERY IMPORTANT)
-      await Order.updateOne(
-        { _id: orderId },
-        { isShipmentCreated: false }
-      );
-
-      // Extract error message
-      const errorMessage = 
-        delhiveryError?.rawResponse?.rmk ||
-        delhiveryError?.rawResponse?.message ||
-        delhiveryError?.error ||
-        delhiveryError?.message ||
-        "Shipment creation failed";
-
-      // Store error for admin visibility
-      await Order.updateOne(
-        { _id: orderId },
-        {
-          $set: {
-            delhiveryError: errorMessage,
-            delhiverySent: false,
-            delivery_status: "FAILED",
-          }
-        }
-      );
-
-      console.error("❌ Shipment creation error (lock released):", {
-        orderId: lockedOrder._id,
-        error: errorMessage,
-      });
-
+    if (!result.success) {
       return NextResponse.json(
-        {
-          success: false,
-          error: errorMessage,
-        },
+        { success: false, error: result.error, details: result.rawResponse },
         { status: 500 }
       );
     }
+
+    return NextResponse.json({
+      success: true,
+      message: "Shipment created successfully",
+      shipment: {
+        waybill: result.waybill,
+        awb: result.waybill,
+        trackingUrl: result.tracking_url,
+        courierName: result.courier_name,
+        deliveryStatus: result.delivery_status,
+        isMock: result.isMock || false,
+      },
+    });
   } catch (error) {
     console.error("[Admin Create Shipment] Error:", error);
-    
-    // CRITICAL: Release lock if we somehow got here with a locked order
-    try {
-      const { orderId } = await params;
-      if (orderId) {
-        await connectDB();
-        await Order.updateOne(
-          { _id: orderId },
-          { isShipmentCreated: false }
-        );
-      }
-    } catch (unlockError) {
-      console.error("[Admin Create Shipment] Failed to release lock:", unlockError);
-    }
-
     return NextResponse.json(
       { success: false, error: "Failed to create shipment" },
       { status: 500 }

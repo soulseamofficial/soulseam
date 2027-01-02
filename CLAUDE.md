@@ -68,7 +68,7 @@ There is no test suite. One-off MongoDB maintenance and migration scripts live i
 
 ### Auth (two separate systems)
 - **Customers**: the `user_token` cookie holds a JWT signed with `JWT_SECRET` (10-year expiry). Use `lib/auth.js`: `getAuthUserFromCookies()`, `signUserToken()` and `setUserAuthCookie()`. Guests verify an OTP over WhatsApp or email and check out as `GuestUser`. An order carries either `userId` or `guestUserId`.
-- **Admin**: the `admin_token` cookie holds the raw Admin `_id`, not a JWT. `proxy.js` (Next 16's replacement for middleware) guards only the `/admin/*` UI pages, so **every `app/api/admin/*` route must call `requireAdminAuth(req)`** from `lib/adminAuth.js` itself. The admin panel layout also checks auth client-side by calling `/api/admin/stats`.
+- **Admin**: the `admin_token` cookie holds a JWT with `adminId`, signed with `JWT_SECRET` for 7 days (`lib/adminToken.js`). An admin `_id` is not a login. `proxy.js` (Next 16's replacement for middleware) guards only the `/admin/*` UI pages (signature check, no database), so **every `app/api/admin/*` route must call `requireAdminAuth(req)`** from `lib/adminAuth.js` itself. The admin panel layout also checks auth client-side by calling `/api/admin/stats`.
 
 ### Orders, payments and stock
 The checkout page has three paths:
@@ -77,10 +77,17 @@ The checkout page has three paths:
 3. **COD without advance**: `POST /api/checkout` (or `/api/checkout/guest`) creates the order directly inside a Mongo transaction.
 
 - `lib/razorpay.js` (`markOrderAsPaid`, `markOrderAdvancePaid`) is the single source of truth for payment state transitions. Both the client verify call and the webhook use it, so it must stay idempotent. It also checks that the paid amount equals `order.totalAmount`. Unmatched payments go to `OrphanPayment`, which `api/admin/reconcile-orphan-payments` and `cleanup-payment-timeouts` handle.
+- **Shipments** (`lib/shipments.js`): call `autoCreateShipment(orderId)` where an order is confirmed, after stock/cashback/badges. It ships **prepaid** orders (ONLINE + PAID + CONFIRMED) once, after the response; COD is always the admin's choice. Orders with a stock, cashback, free product or price problem are HELD with a reason. Never retried automatically. State is in `order.shipmentNotice` (`select: false`). The bell in the admin panel (`components/AdminShipmentBell.jsx`, `api/admin/shipments`) lists today's shipments and the held or failed ones.
 - **Delivery status**: `api/admin/orders/sync-delivery` copies the Delhivery status onto orders when the admin orders page opens (at most once per 10 minutes per order) or on "Refresh Status". There is no cron. It moves orders forward to SHIPPED/DELIVERED only; returned parcels are shown but the admin sets the order status. `lib/shippingRules.js` decides which orders may ship.
+- **Order confirmation messages** (`lib/notifications/orderConfirmation.js`): WhatsApp + email, once per order, when it first becomes CONFIRMED. Call `notifyOrderConfirmed(orderId)` where an order is confirmed; it never throws and sends after the response. Status per channel is in `order.confirmationNotice` (`select: false`). No cron: waiting retries run with the next order or the admin orders page. An unclear result (`UNKNOWN`) is never resent automatically.
+- **Customers per year** (`lib/yearlyCustomers.js`): collections `2027_users`, `2028_users`, … hold one document per customer with a confirmed order that year (India time, by order date). It is a copy worked out from the orders, so never edit it by hand; `users` stays the real customer record. Call `recordYearlyCustomer(orderId)` where an order is confirmed or cancelled. Opening a year in the admin refreshes that whole year. Years before 2027 are only read from the orders.
+- **Track Your Order** (`components/TrackOrderModal.jsx`): `api/orders/track` needs the Order ID **and** the phone on the order, because order numbers are easy to guess. It returns status only. The profile page passes its order straight to the same window.
 - **Pay Now** (`api/orders/[orderId]/pay`) pays a COD order in full. The webhook tells it apart from the advance by the amount.
 - Per-size stock changes go through `lib/stockManager.js`, which uses conditional atomic `$inc` updates so stock never goes negative. Do not write `sizes.stock` directly.
-- **SoulBadges** (`lib/soulBadges.js`, rules in `soulBadgeRules.js`): 1 fully paid order = 1 badge, 5 badges = 1 free product, picked from products with `isFreeReward` (set in admin/products). The free product joins `order.items` at ₹0 only when its reward is redeemed. Badges, cashback (`lib/cashback.js`) and stock are all settled at the same places; keep those calls together.
+- **Delivered** is set by `admin/orders/[orderId]/status`, `sync-delivery` and admin order creation. Each must call `rewardDeliveredOrder(orderId)` (`lib/deliveryRewards.js`), which gives the SoulBadge and the first-time cashback.
+- **First-time cashback** (`lib/cashback.js`, amounts in `cashbackRules.js`): once per customer, for the first delivered order with a T-shirt (₹200) or shirt (₹250); the highest amount, never multiplied. 1 eligible piece goes to the wallet, 2+ let the customer choose wallet or coupon. The permanent mark is `User.cashbackClaimedOrderId`; `2027_users` only holds a copy. Spending cashback is still settled when an order is confirmed.
+- **SoulBadges** (`lib/soulBadges.js`, rules in `soulBadgeRules.js`): 1 delivered order = 1 badge (deliveries from 1 Jan 2027), 5 badges = 1 free product, picked from products with `isFreeReward` (set in admin/products). The free product joins `order.items` at ₹0 only when its reward is redeemed. Badges, cashback (`lib/cashback.js`) and stock are all settled at the same places; keep those calls together.
+- **Manual wallet and badge changes** (`lib/adminRewards.js`, `api/admin/rewards/*`, pages `/admin/rewards/*`): `adjustWallet()` and `adjustBadges()` are the only way for an admin to change them. Each needs a reason and a request id (`ADMIN:<uuid>` in `wallet_transactions`, `BADGE:<uuid>` in `soulbadge_adjustments`), so a repeated request is done once. History models use the `appendOnly` plugin: never update or delete entries. They never touch first-time cashback.
 - `normalizeItems()` is copied into `checkout`, `orders/create` and `orders/create-cod-advance`. Keep the copies in sync.
 - Coupons: `api/coupons/apply` validates a code (active, expiry, minimum amount, first-order eligibility) and returns the discount. `api/coupons/eligible` lists the coupons that apply. The order-creation routes **do not** re-validate coupons or prices. They store `subtotal`/`discount`/`total` as sent by the client.
 
@@ -89,10 +96,11 @@ The checkout page has three paths:
 | Service | Where | Env vars |
 |---|---|---|
 | Razorpay | `lib/razorpay.js`, order and payment routes, `webhooks/razorpay`; script loaded in `app/layout.jsx` | `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `NEXT_PUBLIC_RAZORPAY_KEY_ID`, `RAZORPAY_WEBHOOK_SECRET` |
-| WhatsApp Cloud API (Meta Graph v19) | `api/auth/whatsapp/send-otp`; in development without credentials the OTP is logged and shown in the UI | `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_ACCESS_TOKEN` |
+| WhatsApp Cloud API (Meta Graph v19) | `lib/notifications/whatsapp.js` (order confirmation, approved template only); `api/auth/whatsapp/send-otp`; in development without credentials the OTP is logged and shown in the UI | `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_ACCESS_TOKEN`, `WHATSAPP_ORDER_TEMPLATE`, `WHATSAPP_TEMPLATE_LANG` |
 | Email OTP | `lib/email.js`: Resend, then SendGrid, then SMTP, falling back to a console log in development | `RESEND_*`, `SENDGRID_*`, `SMTP_*` |
 | Cloudinary | product, reel and review images; return and exchange videos (`lib/cloudinary.js`) | `NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET` |
-| Delhivery | `api/admin/orders/[orderId]/create-shipment`, admin only and never automatic | `DELHIVERY_TOKEN`, `DELHIVERY_BASE_URL`, `DELHIVERY_WAREHOUSE_NAME` (read in `lib/delhivery.js`) |
+| Delhivery | `lib/shipments.js`: automatic for prepaid orders, `api/admin/orders/[orderId]/create-shipment` for COD | `DELHIVERY_TOKEN`, `DELHIVERY_BASE_URL`, `DELHIVERY_WAREHOUSE_NAME` (read in `lib/delhivery.js`) |
+| Order confirmation email | `lib/notifications/email.js` (Gmail SMTP with an app password) | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, optional `EMAIL_FROM`, `SITE_URL` (tracking link) |
 | MSG91 SMS, Firebase email auth | `api/auth/phone/*`, `api/auth/email/*` | `MSG91_*`, `NEXT_PUBLIC_FIREBASE_*` |
 
 ## Fix plan (prioritized, verified Dec 2026)
@@ -120,7 +128,7 @@ Work top to bottom, **one item at a time**. For each item: explain the root caus
 - [x] **P10 · Pincode check.** Fixed: `api/delivery/check` is back and uses `lib/delhivery.js`. The lookup was verified against the real Delhivery API.
 
 ### Phase 4: Hardening (architectural; ask first)
-- [ ] **P11 · ⚠ Signed admin session.** The `admin_token` cookie is the raw Admin `_id` (`api/admin/login/route.js:47`, `lib/adminAuth.js:34`). Switch to a signed JWT like `lib/auth.js`. This touches the login route, `adminAuth` and the cookie, and logs out the current admins.
+- [x] **P11 · Signed admin session.** Fixed: the cookie is now a signed token. Before, it was the raw Admin `_id`, which also reached COD customers through `api/users/orders`. All admins log in once again after the deploy. **Not yet deployed.**
 - [ ] **P12 · ⚠ `RTO_RETURNED` status.** `admin/orders/[orderId]/status/route.js:37` allows it, but the `Order.orderStatus` enum does not. Owner decision: add it to the enum, or remove it from the route.
 
 ### Phase 5: Code quality
