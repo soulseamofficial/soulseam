@@ -1,3 +1,5 @@
+import { sendSmtpEmail } from "./notifications/email";
+
 /**
  * Email service utility for sending transactional emails
  * Supports multiple email providers (Resend, SendGrid, Nodemailer, etc.)
@@ -112,14 +114,16 @@ async function sendViaSendGrid(to, otp) {
 }
 
 /**
- * Send email via SMTP (Nodemailer)
- * Note: Requires nodemailer package
+ * Send email via SMTP
  */
 async function sendViaSMTP(to, otp) {
-  // This would require nodemailer package
-  // For now, we'll log a warning
-  console.warn("SMTP email sending requires nodemailer package. Please install it or use Resend/SendGrid.");
-  return { success: false, error: "SMTP not implemented. Please use Resend or SendGrid." };
+  await sendSmtpEmail({
+    to,
+    subject: "Verify your SoulSeam account",
+    html: getOTPEmailHTML(otp),
+    text: getOTPEmailText(otp),
+  });
+  return { success: true };
 }
 
 /**

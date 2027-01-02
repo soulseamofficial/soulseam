@@ -9,8 +9,6 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import MobileCheckoutHeader from "../components/MobileCheckoutHeader";
 import OrderSuccessModal from "../components/OrderSuccessModal";
-import CashbackPopup from "../components/CashbackPopup";
-import SoulBadgePopup from "../components/SoulBadgePopup";
 import CheckoutFreeProduct, { useFreeProduct } from "../components/CheckoutFreeProduct";
 import CheckoutCashback, { useCheckoutCashback } from "../components/CheckoutCashback";
 import { motion, useInView } from "framer-motion";
@@ -3836,8 +3834,6 @@ export default function CheckoutPage() {
         clearCart={clearCart}
       />
       {/* The webhook confirms the payment a few seconds later, so keep checking for the reward */}
-      {orderSuccess && successPaymentMethod === "ONLINE" && <CashbackPopup waitForOrderId={orderId} />}
-      {orderSuccess && successPaymentMethod === "ONLINE" && <SoulBadgePopup waitForOrderId={orderId} />}
     </>
   );
 }

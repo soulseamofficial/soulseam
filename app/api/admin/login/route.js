@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import bcrypt from "bcryptjs";
 import { connectDB } from "@/app/lib/db";
 import Admin from "@/app/models/Admin";
+import { ADMIN_SESSION_SECONDS, signAdminToken } from "@/app/lib/adminToken";
 
 export async function POST(req) {
   try {
@@ -43,8 +44,8 @@ export async function POST(req) {
 
     console.log(`[Admin Login] Successful login for email: ${normalizedEmail}`);
 
-    // ✅ Token is admin ID
-    const token = admin._id.toString();
+    // ✅ Signed token (never the admin ID itself)
+    const token = signAdminToken(admin._id);
 
     // ✅ Create response
     const res = NextResponse.json({ success: true });
@@ -55,7 +56,7 @@ export async function POST(req) {
       secure: process.env.NODE_ENV === "production",
       sameSite: "lax",
       path: "/",
-      maxAge: 60 * 60 * 24 * 7 // 7 days
+      maxAge: ADMIN_SESSION_SECONDS // 7 days
     });
 
     return res;

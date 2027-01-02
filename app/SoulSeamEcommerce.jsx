@@ -1,5 +1,5 @@
 "use client";
-import React, { useState, useEffect, useRef } from "react";
+import React, { memo, useState, useEffect, useRef } from "react";
 import { ShoppingBag, Menu, X, Search, User, ShoppingCart, Heart } from "lucide-react";
 import { useCart } from "./CartContext";
 import Link from "next/link";
@@ -9,6 +9,11 @@ import TrackOrderModal from "./components/TrackOrderModal";
 import Footer from "./components/Footer";
 import CashbackPopup from "./components/CashbackPopup";
 import SoulBadgePopup from "./components/SoulBadgePopup";
+import CollectionShowcase from "./components/motion/CollectionShowcase";
+import ImageReveal from "./components/motion/ImageReveal";
+import Reveal from "./components/motion/Reveal";
+import SplitHeading from "./components/motion/SplitHeading";
+import { gsap, MOTION_OK } from "./components/motion/useMotion";
 import { Swiper, SwiperSlide } from "swiper/react";
 import { Pagination } from "swiper/modules";
 import "swiper/css";
@@ -72,7 +77,7 @@ const SearchProductCard = ({ product, router, onClose }) => {
       onTouchEnd={handleMouseUp}
       className="group relative overflow-hidden bg-black/60 border border-white/10 rounded-lg cursor-pointer hover:border-white/30 transition-all duration-300 hover:scale-105"
     >
-      <div className="relative aspect-[3/4] overflow-hidden rounded-t-lg">
+      <div className="motion-sheen relative aspect-[3/4] overflow-hidden rounded-t-lg">
         {searchProductImages.length > 1 ? (
           <Swiper
             modules={[Pagination]}
@@ -157,6 +162,169 @@ function toSizeArray(sizes) {
   );
 }
 
+// NEW ProductCard component: navigates to /product/_id, no modal, no quick view
+const ANNOUNCEMENTS = [
+  "Free Shipping Pan-India",
+  "Easy 3-Day Exchange",
+  "Premium Quality Guaranteed",
+  "Premium fabric",
+  "Secure Payments",
+];
+
+// Kept outside the page component: inside it, every page re-render rebuilt all cards.
+const ProductCard = memo(function ProductCard({ product }) {
+  const router = useRouter();
+  const [isHovered, setIsHovered] = useState(false);
+  const dragStartRef = useRef({ x: 0, y: 0, isDragging: false });
+  const cardRef = useRef(null);
+
+  // Get all product images for swiper
+  const productImages = Array.isArray(product.images) && product.images.length > 0
+    ? product.images
+    : [product.image || "/coming-soon.jpg"];
+
+  const handleCardClick = (e) => {
+    // Only navigate if it wasn't a drag
+    if (!dragStartRef.current.isDragging) {
+      router.push(`/product/${product._id}`);
+    }
+  };
+
+  const handleMouseDown = (e) => {
+    dragStartRef.current = {
+      x: e.clientX || e.touches?.[0]?.clientX || 0,
+      y: e.clientY || e.touches?.[0]?.clientY || 0,
+      isDragging: false,
+    };
+  };
+
+  const handleMouseMove = (e) => {
+    if (dragStartRef.current.x === 0 && dragStartRef.current.y === 0) return;
+    
+    const currentX = e.clientX || e.touches?.[0]?.clientX || 0;
+    const currentY = e.clientY || e.touches?.[0]?.clientY || 0;
+    const deltaX = Math.abs(currentX - dragStartRef.current.x);
+    const deltaY = Math.abs(currentY - dragStartRef.current.y);
+    const distance = Math.sqrt(deltaX * deltaX + deltaY * deltaY);
+
+    // If drag distance exceeds 10px threshold, mark as dragging
+    if (distance > 10) {
+      dragStartRef.current.isDragging = true;
+    }
+  };
+
+  const handleMouseUp = () => {
+    // Reset after a short delay to allow click handler to check isDragging
+    setTimeout(() => {
+      dragStartRef.current = { x: 0, y: 0, isDragging: false };
+    }, 100);
+  };
+
+  const handleKeyDown = (e) => {
+    if (e.key === "Enter" || e.key === " ") {
+      e.preventDefault();
+      handleCardClick(e);
+    }
+  };
+
+  return (
+    <div
+      ref={cardRef}
+      className="group relative overflow-hidden bg-black rounded-lg border border-white/10 shadow-sm hover:shadow-xl transition-all duration-500 transform hover:-translate-y-1 sm:hover:-translate-y-2 cursor-pointer"
+      onClick={handleCardClick}
+      onMouseDown={handleMouseDown}
+      onMouseMove={handleMouseMove}
+      onMouseUp={handleMouseUp}
+      onTouchStart={handleMouseDown}
+      onTouchMove={handleMouseMove}
+      onTouchEnd={handleMouseUp}
+      onMouseEnter={() => setIsHovered(true)}
+      onMouseLeave={() => {
+        setIsHovered(false);
+        handleMouseUp();
+      }}
+      role="button"
+      tabIndex={0}
+      onKeyDown={handleKeyDown}
+      aria-label={`View details for ${product.name}`}
+    >
+      <div className="motion-sheen relative aspect-[3/4] overflow-hidden rounded-t-lg">
+        {productImages.length > 1 ? (
+          <Swiper
+            modules={[Pagination]}
+            slidesPerView={1}
+            spaceBetween={0}
+            allowTouchMove={true}
+            simulateTouch={true}
+            grabCursor={true}
+            loop={true}
+            speed={400}
+            pagination={{
+              clickable: true,
+              bulletClass: "swiper-pagination-bullet !bg-white/30 !w-1.5 !h-1.5",
+              bulletActiveClass: "!bg-white/80",
+            }}
+            className="w-full h-full"
+            style={{
+              "--swiper-pagination-bottom": "0.5rem",
+            }}
+            onTouchStart={(swiper, event) => {
+              handleMouseDown(event);
+            }}
+            onTouchMove={(swiper, event) => {
+              handleMouseMove(event);
+            }}
+            onTouchEnd={(swiper, event) => {
+              handleMouseUp();
+            }}
+          >
+            {productImages.map((img, idx) => (
+              <SwiperSlide key={img || idx}>
+                <img
+                  src={img || "/coming-soon.jpg"}
+                  alt={`${product.name} - Image ${idx + 1}`}
+                  className="w-full h-full object-cover transition-all duration-700 ease-in-out transform group-hover:scale-110"
+                  loading={idx === 0 ? "eager" : "lazy"}
+                  draggable={false}
+                />
+              </SwiperSlide>
+            ))}
+          </Swiper>
+        ) : (
+          <img
+            src={product.image || "/coming-soon.jpg"}
+            alt={product.name}
+            className="w-full h-full object-cover transition-all duration-700 ease-in-out transform group-hover:scale-110"
+            loading="lazy"
+            draggable={false}
+          />
+        )}
+        <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-500 pointer-events-none" />
+      </div>
+      <div className="p-3 sm:p-4">
+        <h3 className="font-semibold text-base mb-1 sm:mb-2 text-white group-hover:text-white transition-colors duration-300 line-clamp-2">
+          {product.name}
+        </h3>
+        <div className="flex flex-wrap items-center gap-1 sm:gap-2">
+          <span className="text-lg sm:text-xl font-bold text-white">
+            Rs. {Number(product.price).toLocaleString()}
+          </span>
+          {product.compareAtPrice && product.compareAtPrice > product.price && (
+            <>
+              <span className="text-xs sm:text-sm text-white/50 line-through">
+                Rs. {Number(product.compareAtPrice).toLocaleString()}
+              </span>
+              <span className="text-[10px] sm:text-xs text-emerald-400 font-semibold">
+                {Math.round(((product.compareAtPrice - product.price) / product.compareAtPrice) * 100)}% OFF
+              </span>
+            </>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+});
+
 const SoulSeamEcommerce = () => {
   const { addToCart, cartItems } = useCart();
   const cartCount = cartItems.reduce((sum, item) => sum + item.quantity, 0);
@@ -164,11 +332,11 @@ const SoulSeamEcommerce = () => {
   const [isScrolled, setIsScrolled] = useState(false);
   const [announcementIndex, setAnnouncementIndex] = useState(0);
   const [heroAnimationComplete, setHeroAnimationComplete] = useState(false);
-  const [gsapLoaded, setGsapLoaded] = useState(false);
   const [isMounted, setIsMounted] = useState(false);
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [isTrackOrderModalOpen, setIsTrackOrderModalOpen] = useState(false);
+  const [trackingLinkId, setTrackingLinkId] = useState("");
   const [isAmorFlyExpanded, setIsAmorFlyExpanded] = useState(false);
   const [isSoulSovereignExpanded, setIsSoulSovereignExpanded] = useState(false);
 
@@ -178,14 +346,6 @@ const SoulSeamEcommerce = () => {
   const logoRef = useRef(null);
   const taglineRef = useRef(null);
   const sparkleContainerRef = useRef(null);
-
-  const announcements = [
-    "Free Shipping Pan-India",
-    "Easy 3-Day Exchange",
-    "Premium Quality Guaranteed",
-    "Premium fabric",
-    "Secure Payments",
-  ];
 
   // Horizontal scrolling gallery images - using actual product photos
   const fashionImages = [
@@ -275,32 +435,16 @@ const SoulSeamEcommerce = () => {
 
   // Removed openQuickView/closeQuickView and all quick view modal/scroll lock logic
 
-  useEffect(() => {
-    if (typeof window === "undefined") return;
-    const script = document.createElement("script");
-    script.src =
-      "https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js";
-    script.async = true;
-    script.onload = () => setGsapLoaded(true);
-    document.body.appendChild(script);
-
-    return () => {
-      if (document.body.contains(script)) {
-        document.body.removeChild(script);
-      }
-    };
-  }, []);
-
   // Announcement rotation with smooth transitions
   useEffect(() => {
-    if (announcements.length <= 1) return;
+    if (ANNOUNCEMENTS.length <= 1) return;
 
     const interval = setInterval(() => {
-      setAnnouncementIndex((prevIndex) => (prevIndex + 1) % announcements.length);
+      setAnnouncementIndex((prevIndex) => (prevIndex + 1) % ANNOUNCEMENTS.length);
     }, 5000); // Rotate every 5 seconds (between 4-6 seconds as requested)
 
     return () => clearInterval(interval);
-  }, [announcements.length]);
+  }, []);
 
   const createSparkles = () => {
     if (!sparkleContainerRef.current) return;
@@ -336,22 +480,19 @@ const SoulSeamEcommerce = () => {
   };
 
   useEffect(() => {
-    if (
-      !gsapLoaded ||
-      typeof window === "undefined" ||
-      typeof window.gsap === "undefined"
-    ) {
-      return;
-    }
-
-    const gsap = window.gsap;
     const container = scrollContainerRef.current;
     const heroContent = heroContentRef.current;
     const logo = logoRef.current;
     const tagline = taglineRef.current;
     if (!container || !heroContent || !logo || !tagline) return;
 
-    setTimeout(createSparkles, 3000);
+    const reduceMotion = !window.matchMedia(MOTION_OK).matches;
+    if (!reduceMotion) setTimeout(createSparkles, 3000);
+
+    // globals.css gives every element a transition on phones, which fights with GSAP.
+    gsap.set([container, heroContent, logo, tagline, sparkleContainerRef.current], {
+      transitionProperty: "none",
+    });
 
     const tl = gsap.timeline({
       defaults: { ease: "power3.inOut" },
@@ -430,13 +571,24 @@ const SoulSeamEcommerce = () => {
         "-=1.2"
       );
 
+    // Reduced motion: go straight to the finished logo.
+    if (reduceMotion) tl.progress(1);
+
     return () => {
       tl.kill();
     };
-  }, [gsapLoaded]);
+  }, []);
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setIsMounted(true);
+
+    // Link in the order confirmation message: /?track=SS0001
+    const linkedOrder = new URLSearchParams(window.location.search).get("track");
+    if (linkedOrder) {
+      setTrackingLinkId(linkedOrder.slice(0, 30));
+      setIsTrackOrderModalOpen(true);
+    }
   }, []);
 
   useEffect(() => {
@@ -460,159 +612,6 @@ const SoulSeamEcommerce = () => {
     };
   }, [isSearchOpen]);
 
-  // NEW ProductCard component: navigates to /product/_id, no modal, no quick view
-  const ProductCard = ({ product }) => {
-    const [isHovered, setIsHovered] = useState(false);
-    const dragStartRef = useRef({ x: 0, y: 0, isDragging: false });
-    const cardRef = useRef(null);
-
-    // Get all product images for swiper
-    const productImages = Array.isArray(product.images) && product.images.length > 0
-      ? product.images
-      : [product.image || "/coming-soon.jpg"];
-
-    const handleCardClick = (e) => {
-      // Only navigate if it wasn't a drag
-      if (!dragStartRef.current.isDragging) {
-        router.push(`/product/${product._id}`);
-      }
-    };
-
-    const handleMouseDown = (e) => {
-      dragStartRef.current = {
-        x: e.clientX || e.touches?.[0]?.clientX || 0,
-        y: e.clientY || e.touches?.[0]?.clientY || 0,
-        isDragging: false,
-      };
-    };
-
-    const handleMouseMove = (e) => {
-      if (dragStartRef.current.x === 0 && dragStartRef.current.y === 0) return;
-      
-      const currentX = e.clientX || e.touches?.[0]?.clientX || 0;
-      const currentY = e.clientY || e.touches?.[0]?.clientY || 0;
-      const deltaX = Math.abs(currentX - dragStartRef.current.x);
-      const deltaY = Math.abs(currentY - dragStartRef.current.y);
-      const distance = Math.sqrt(deltaX * deltaX + deltaY * deltaY);
-
-      // If drag distance exceeds 10px threshold, mark as dragging
-      if (distance > 10) {
-        dragStartRef.current.isDragging = true;
-      }
-    };
-
-    const handleMouseUp = () => {
-      // Reset after a short delay to allow click handler to check isDragging
-      setTimeout(() => {
-        dragStartRef.current = { x: 0, y: 0, isDragging: false };
-      }, 100);
-    };
-
-    const handleKeyDown = (e) => {
-      if (e.key === "Enter" || e.key === " ") {
-        e.preventDefault();
-        handleCardClick(e);
-      }
-    };
-
-    return (
-      <div
-        ref={cardRef}
-        className="group relative overflow-hidden bg-black rounded-lg border border-white/10 shadow-sm hover:shadow-xl transition-all duration-500 transform hover:-translate-y-1 sm:hover:-translate-y-2 cursor-pointer"
-        onClick={handleCardClick}
-        onMouseDown={handleMouseDown}
-        onMouseMove={handleMouseMove}
-        onMouseUp={handleMouseUp}
-        onTouchStart={handleMouseDown}
-        onTouchMove={handleMouseMove}
-        onTouchEnd={handleMouseUp}
-        onMouseEnter={() => setIsHovered(true)}
-        onMouseLeave={() => {
-          setIsHovered(false);
-          handleMouseUp();
-        }}
-        role="button"
-        tabIndex={0}
-        onKeyDown={handleKeyDown}
-        aria-label={`View details for ${product.name}`}
-      >
-        <div className="relative aspect-[3/4] overflow-hidden rounded-t-lg">
-          {productImages.length > 1 ? (
-            <Swiper
-              modules={[Pagination]}
-              slidesPerView={1}
-              spaceBetween={0}
-              allowTouchMove={true}
-              simulateTouch={true}
-              grabCursor={true}
-              loop={true}
-              speed={400}
-              pagination={{
-                clickable: true,
-                bulletClass: "swiper-pagination-bullet !bg-white/30 !w-1.5 !h-1.5",
-                bulletActiveClass: "!bg-white/80",
-              }}
-              className="w-full h-full"
-              style={{
-                "--swiper-pagination-bottom": "0.5rem",
-              }}
-              onTouchStart={(swiper, event) => {
-                handleMouseDown(event);
-              }}
-              onTouchMove={(swiper, event) => {
-                handleMouseMove(event);
-              }}
-              onTouchEnd={(swiper, event) => {
-                handleMouseUp();
-              }}
-            >
-              {productImages.map((img, idx) => (
-                <SwiperSlide key={img || idx}>
-                  <img
-                    src={img || "/coming-soon.jpg"}
-                    alt={`${product.name} - Image ${idx + 1}`}
-                    className="w-full h-full object-cover transition-all duration-700 ease-in-out transform group-hover:scale-110"
-                    loading={idx === 0 ? "eager" : "lazy"}
-                    draggable={false}
-                  />
-                </SwiperSlide>
-              ))}
-            </Swiper>
-          ) : (
-            <img
-              src={product.image || "/coming-soon.jpg"}
-              alt={product.name}
-              className="w-full h-full object-cover transition-all duration-700 ease-in-out transform group-hover:scale-110"
-              loading="lazy"
-              draggable={false}
-            />
-          )}
-          <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-500 pointer-events-none" />
-        </div>
-        <div className="p-3 sm:p-4">
-          <h3 className="font-semibold text-base mb-1 sm:mb-2 text-white group-hover:text-white transition-colors duration-300 line-clamp-2">
-            {product.name}
-          </h3>
-          <div className="flex flex-wrap items-center gap-1 sm:gap-2">
-            <span className="text-lg sm:text-xl font-bold text-white">
-              Rs. {Number(product.price).toLocaleString()}
-            </span>
-            {product.compareAtPrice && product.compareAtPrice > product.price && (
-              <>
-                <span className="text-xs sm:text-sm text-white/50 line-through">
-                  Rs. {Number(product.compareAtPrice).toLocaleString()}
-                </span>
-                <span className="text-[10px] sm:text-xs text-emerald-400 font-semibold">
-                  {Math.round(((product.compareAtPrice - product.price) / product.compareAtPrice) * 100)}% OFF
-                </span>
-              </>
-            )}
-          </div>
-        </div>
-      </div>
-    );
-  };
-
   // QuickViewModal: DELETED
 
   return (
@@ -623,7 +622,7 @@ const SoulSeamEcommerce = () => {
 
       <div className="bg-black text-white py-2 overflow-hidden relative z-50">
         <div className="relative h-6 flex items-center justify-center">
-          {announcements.map((announcement, index) => (
+          {ANNOUNCEMENTS.map((announcement, index) => (
             <div
               key={index}
               className={`absolute inset-0 flex items-center justify-center transition-all duration-700 ease-in-out ${
@@ -814,6 +813,7 @@ const SoulSeamEcommerce = () => {
       <TrackOrderModal
         isOpen={isTrackOrderModalOpen}
         onClose={() => setIsTrackOrderModalOpen(false)}
+        defaultOrderId={trackingLinkId}
       />
 
       <section id="home" className="relative w-full h-screen bg-black overflow-hidden">
@@ -838,9 +838,12 @@ const SoulSeamEcommerce = () => {
                 </div>
                 <div className="absolute inset-4 rounded-[16px] overflow-hidden">
                   <div className="w-full h-full bg-gradient-to-br from-gray-900 via-gray-800 to-black">
-                    <img
+                    <Image
                       src={img}
                       alt={`Fashion ${index + 1}`}
+                      width={1024}
+                      height={1536}
+                      sizes="400px"
                       loading="eager"
                       className="w-full h-full object-cover transition-all duration-700 ease-out transform group-hover:scale-105"
                       style={{
@@ -882,7 +885,7 @@ const SoulSeamEcommerce = () => {
               pointerEvents: "none",
             }}
           ></div>
-          <div ref={logoRef} className="relative mb-8 sm:mb-8 lg:mb-12">
+          <div ref={logoRef} className="motion-wait relative mb-8 sm:mb-8 lg:mb-12">
             <div className="relative w-[85vw] h-[85vw] max-w-[450px] max-h-[450px] sm:w-96 sm:h-96 md:w-[520px] md:h-[520px] lg:w-[620px] lg:h-[620px] xl:w-[720px] xl:h-[720px] 2xl:w-[800px] 2xl:h-[800px] mx-auto">
               <div className="absolute inset-0 rounded-full bg-gradient-to-br from-white/10 to-white/5 backdrop-blur-sm border-2 border-white/10"></div>
               <div className="absolute inset-1.5 sm:inset-2 md:inset-2.5 lg:inset-3 xl:inset-3.5 rounded-full bg-gradient-to-br from-black to-gray-900 flex items-center justify-center overflow-hidden">
@@ -902,7 +905,7 @@ const SoulSeamEcommerce = () => {
           </div>
           <p
             ref={taglineRef}
-            className="text-xl sm:text-lg md:text-xl lg:text-2xl xl:text-3xl text-white/90 font-light tracking-[0.05em] mb-10 sm:mb-10 md:mb-12 lg:mb-16 text-center max-w-2xl mx-auto px-4 leading-relaxed"
+            className="motion-wait text-xl sm:text-lg md:text-xl lg:text-2xl xl:text-3xl text-white/90 font-light tracking-[0.05em] mb-10 sm:mb-10 md:mb-12 lg:mb-16 text-center max-w-2xl mx-auto px-4 leading-relaxed"
           >
             Every Seam Connects Your Soul
           </p>
@@ -953,10 +956,12 @@ const SoulSeamEcommerce = () => {
         ></div>
       </section>
 
+      <CollectionShowcase products={products} notes={ANNOUNCEMENTS} />
+
       <section id="hoodies" className="py-12 sm:py-16 md:py-20 px-4 sm:px-6 lg:px-8 bg-black text-white">
         <div className="max-w-7xl mx-auto">
           <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between mb-8 sm:mb-10 md:mb-12 gap-4">
-            <h2 className="text-3xl sm:text-4xl md:text-5xl font-bold">Latest Drop</h2>
+            <SplitHeading text="Latest Drop" className="text-3xl sm:text-4xl md:text-5xl font-bold" />
             <Link
               href="/explore"
               className="bg-black text-white px-6 sm:px-8 py-2.5 sm:py-3 rounded-full font-semibold text-sm sm:text-base hover:bg-gray-800 transition-all duration-300 transform hover:scale-105 touch-manipulation whitespace-nowrap"
@@ -964,7 +969,7 @@ const SoulSeamEcommerce = () => {
               Explore Collection
             </Link>
           </div>
-          <div className="flex md:grid md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 overflow-x-auto md:overflow-x-visible scrollbar-hide gap-4 md:gap-6 lg:gap-8 pb-4 md:pb-0 -mx-4 px-4 md:mx-0 md:px-0 snap-x snap-mandatory md:snap-none" style={{ scrollBehavior: 'smooth', WebkitOverflowScrolling: 'touch' }}>
+          <Reveal each motionKey={products.length} className="flex md:grid md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 overflow-x-auto md:overflow-x-visible scrollbar-hide gap-4 md:gap-6 lg:gap-8 pb-4 md:pb-0 -mx-4 px-4 md:mx-0 md:px-0 snap-x snap-mandatory md:snap-none" style={{ scrollBehavior: 'smooth', WebkitOverflowScrolling: 'touch' }}>
             {loadingProducts ? (
               <div className="text-white/60">Loading...</div>
             ) : latestProducts.length === 0 ? (
@@ -976,19 +981,19 @@ const SoulSeamEcommerce = () => {
                 </div>
               ))
             )}
-          </div>
+          </Reveal>
         </div>
       </section>
 
       <section id="tshirts" className="py-12 sm:py-16 md:py-20 px-4 sm:px-6 lg:px-8 bg-black text-white">
         <div className="max-w-7xl mx-auto">
           <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between mb-8 sm:mb-10 md:mb-12 gap-4">
-            <h2 className="text-3xl sm:text-4xl md:text-5xl font-bold">Best Sellers</h2>
+            <SplitHeading text="Best Sellers" className="text-3xl sm:text-4xl md:text-5xl font-bold" />
             <button className="bg-black text-white px-6 sm:px-8 py-2.5 sm:py-3 rounded-full font-semibold text-sm sm:text-base hover:bg-gray-800 transition-all duration-300 transform hover:scale-105 touch-manipulation whitespace-nowrap" type="button">
               Shop Now
             </button>
           </div>
-          <div className="flex md:grid md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 overflow-x-auto md:overflow-x-visible scrollbar-hide gap-4 md:gap-6 lg:gap-8 pb-4 md:pb-0 -mx-4 px-4 md:mx-0 md:px-0 snap-x snap-mandatory md:snap-none" style={{ scrollBehavior: 'smooth', WebkitOverflowScrolling: 'touch' }}>
+          <Reveal each motionKey={products.length} className="flex md:grid md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 overflow-x-auto md:overflow-x-visible scrollbar-hide gap-4 md:gap-6 lg:gap-8 pb-4 md:pb-0 -mx-4 px-4 md:mx-0 md:px-0 snap-x snap-mandatory md:snap-none" style={{ scrollBehavior: 'smooth', WebkitOverflowScrolling: 'touch' }}>
             {loadingProducts ? (
               <div className="text-white/60">Loading...</div>
             ) : bestSellerProducts.length === 0 ? (
@@ -1000,13 +1005,13 @@ const SoulSeamEcommerce = () => {
                 </div>
               ))
             )}
-          </div>
+          </Reveal>
         </div>
       </section>
 
       <section className="py-14 sm:py-20 px-4 sm:px-6 lg:px-8 bg-black text-white">
         <div className="max-w-7xl mx-auto">
-          <div className="flex md:grid md:grid-cols-3 gap-6 overflow-x-auto md:overflow-visible scrollbar-hide px-1">
+          <Reveal each className="flex md:grid md:grid-cols-3 gap-6 overflow-x-auto md:overflow-visible scrollbar-hide px-1">
 
             <div className="group min-w-[75%] sm:min-w-[55%] md:min-w-0 relative rounded-2xl bg-gradient-to-b from-white/10 to-white/0 border border-white/15 p-6 sm:p-7 transition-all duration-500 hover:-translate-y-2 hover:border-white/40 hover:shadow-[0_20px_80px_rgba(255,255,255,0.15)]">
               <div className="w-14 h-14 mx-auto mb-4 rounded-full border border-white/60 flex items-center justify-center bg-black transition-all duration-500 group-hover:scale-110 group-hover:shadow-[0_0_30px_rgba(255,255,255,0.35)]">
@@ -1034,7 +1039,7 @@ const SoulSeamEcommerce = () => {
                 FREE SHIPPING
               </h3>
             </div>
-          </div>
+          </Reveal>
         </div>
       </section>
 
@@ -1044,9 +1049,7 @@ const SoulSeamEcommerce = () => {
       >
         <div className="max-w-7xl mx-auto">
           <div className="mb-6 sm:mb-8 text-center">
-            <h2 className="text-3xl sm:text-4xl md:text-5xl font-bold mb-4">
-              SOULSEAM COLLECTION
-            </h2>
+            <SplitHeading text="SOULSEAM COLLECTION" className="text-3xl sm:text-4xl md:text-5xl font-bold mb-4" />
             <p className="text-gray-300 text-base sm:text-lg max-w-2xl mx-auto">
               Discover our premium fashion collection featuring authentic designs and timeless style
             </p>
@@ -1079,17 +1082,20 @@ const SoulSeamEcommerce = () => {
           {/* First Row: Image Left, Text Right */}
           <div className="flex flex-col lg:flex-row items-center gap-6 lg:gap-8 mb-12 lg:mb-16">
             {/* Image Container */}
-            <div className="w-full lg:w-1/2 h-[400px] sm:h-[500px] lg:h-[600px] relative overflow-hidden rounded-2xl">
-              <img
+            <ImageReveal className="w-full lg:w-1/2 h-[400px] sm:h-[500px] lg:h-[600px] relative overflow-hidden rounded-2xl">
+              <Image
                 src="/images/shoot7.jpeg"
                 alt="AmorFly Infinite Bloom – Royal Blue"
+                width={1024}
+                height={1536}
+                sizes="(max-width: 1024px) 100vw, 640px"
                 className="w-full h-full object-cover transition-all duration-500 hover:scale-110"
-                loading="eager"
+                loading="lazy"
               />
               <div className="absolute inset-0 bg-gradient-to-t from-black/50 via-transparent to-transparent"></div>
-            </div>
+            </ImageReveal>
             {/* Text Content */}
-            <div className="w-full lg:w-1/2 flex flex-col justify-center px-4 lg:px-8">
+            <Reveal className="w-full lg:w-1/2 flex flex-col justify-center px-4 lg:px-8">
               <h3 className="font-heading text-2xl sm:text-3xl md:text-4xl font-bold leading-tight mb-4">
                 AmorFly Infinite Bloom – Royal Blue
               </h3>
@@ -1131,23 +1137,26 @@ const SoulSeamEcommerce = () => {
               >
                 {isAmorFlyExpanded ? "Read Less" : "Read More"}
               </button>
-            </div>
+            </Reveal>
           </div>
 
           {/* Second Row: Text Left, Image Right */}
           <div className="flex flex-col lg:flex-row-reverse items-center gap-6 lg:gap-8">
             {/* Image Container */}
-            <div className="w-full lg:w-1/2 h-[400px] sm:h-[500px] lg:h-[600px] relative overflow-hidden rounded-2xl">
-              <img
+            <ImageReveal className="w-full lg:w-1/2 h-[400px] sm:h-[500px] lg:h-[600px] relative overflow-hidden rounded-2xl">
+              <Image
                 src={featuredImages[1] || "/images/shoot2.jpeg"}
                 alt="Featured Collection 2"
+                width={1024}
+                height={1536}
+                sizes="(max-width: 1024px) 100vw, 640px"
                 className="w-full h-full object-cover transition-all duration-500 hover:scale-110"
                 loading="lazy"
               />
               <div className="absolute inset-0 bg-gradient-to-t from-black/50 via-transparent to-transparent"></div>
-            </div>
+            </ImageReveal>
             {/* Text Content */}
-            <div className="w-full lg:w-1/2 flex flex-col justify-center px-4 lg:px-8">
+            <Reveal className="w-full lg:w-1/2 flex flex-col justify-center px-4 lg:px-8">
               <h3 className="font-heading text-2xl sm:text-3xl md:text-4xl font-bold leading-tight mb-4">
                 Soul Sovereign – Ivory Bloom Edition
               </h3>
@@ -1194,14 +1203,14 @@ const SoulSeamEcommerce = () => {
               >
                 {isSoulSovereignExpanded ? "Read Less" : "Read More"}
               </button>
-            </div>
+            </Reveal>
           </div>
         </div>
       </section>
 
       <section className="py-12 sm:py-16 md:py-20 px-4 sm:px-6 lg:px-8 bg-black text-white">
         <div className="max-w-3xl mx-auto text-center">
-          <h2 className="text-3xl sm:text-4xl md:text-5xl font-bold mb-4 sm:mb-6">Newsletter</h2>
+          <SplitHeading text="Newsletter" className="text-3xl sm:text-4xl md:text-5xl font-bold mb-4 sm:mb-6" />
           <p className="text-lg sm:text-xl mb-6 sm:mb-8 text-white/80 px-4">
             {"Join the crew for exclusive drops, epic giveaways, and deals you won't want to miss."}
           </p>

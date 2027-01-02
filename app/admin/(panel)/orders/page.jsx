@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { isReadyToShip } from "@/app/lib/shippingRules";
+import OrderNoticeStatus from "@/app/components/OrderNoticeStatus";
 
 // Reusable Address Accordion Component
 function AddressAccordion({ address }) {
@@ -129,8 +130,8 @@ export default function AdminOrdersPage() {
     total: 0,
     pages: 0,
   });
-  const [search, setSearch] = useState("");
-  const [searchInput, setSearchInput] = useState("");
+  const [search, setSearch] = useState(searchParams?.get("search") || ""); // the shipment bell links here
+  const [searchInput, setSearchInput] = useState(search);
   const [paymentStatusFilter, setPaymentStatusFilter] = useState("");
   const [orderStatusFilter, setOrderStatusFilter] = useState("");
   const [sortBy, setSortBy] = useState("createdAt");
@@ -227,6 +228,11 @@ export default function AdminOrdersPage() {
   useEffect(() => {
     if (hasShipments) syncDelivery();
   }, [hasShipments, pagination.page]);
+
+  // Try order confirmation messages that are waiting for another try (there is no cron)
+  useEffect(() => {
+    fetch("/api/admin/orders/notifications", { method: "POST", credentials: "include" }).catch(() => {});
+  }, []);
 
   const handleSearch = () => {
     setSearch(searchInput);
@@ -1067,6 +1073,10 @@ export default function AdminOrdersPage() {
                           </p>
                         )}
                       </div>
+                    )}
+
+                    {order.confirmationNotice && (
+                      <OrderNoticeStatus orderId={order._id} notice={order.confirmationNotice} />
                     )}
 
                     {order.stockStatus === "SHORT" && (

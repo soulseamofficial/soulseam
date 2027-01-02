@@ -4,21 +4,23 @@ import Product from "@/app/models/product";
 import SoulBadge from "@/app/models/SoulBadge";
 import SoulBadgeReward from "@/app/models/SoulBadgeReward";
 import SoulBadgeAccount from "@/app/models/SoulBadgeAccount";
-import { isDead, isConfirmed } from "@/app/lib/cashback";
+import { isDead, isConfirmed, earnsRewards, orderHasGenuinePrices, DELIVERED_FILTER } from "@/app/lib/cashback";
 import { reduceStock } from "@/app/lib/stockManager";
 import { inTransaction } from "@/app/lib/transaction";
 import { getNextOrderNumber } from "@/app/lib/getNextOrderNumber";
 import { BADGES_PER_REWARD, getBadgeProgress } from "@/app/lib/soulBadgeRules";
 
 /**
- * SoulBadges: 1 fully paid order = 1 badge, 5 badges = 1 free product.
+ * SoulBadges: 1 delivered order = 1 badge, 5 badges = 1 free product.
  * Every function here expects an open DB connection.
  *
- *   order created  -> prepareOrderBadges()  marks the order and checks the chosen free product
- *   order paid     -> settleOrderBadges()   redeems the free product, then gives the badge
+ *   order created   -> prepareOrderBadges()  checks the chosen free product
+ *   order confirmed -> settleOrderBadges()   redeems the free product
+ *   order delivered -> settleOrderBadges()   gives the badge
  *   order cancelled/returned -> reverseOrderBadges()
  *
- * Orders created before this feature are not marked, so they can never earn a badge.
+ * Deliveries count from 1 January 2027 (see earnsRewards). An order with only the free product in
+ * it earns no badge. Badges given earlier, when an order was paid, stay.
  */
 
 const NO_LONGER_AVAILABLE = "This free product reward is no longer available";
@@ -30,7 +32,7 @@ class FreeProductError extends Error {
 }
 
 /** Count the badges again and unlock or lock rewards to match. */
-async function syncRewards(session, userId) {
+export async function syncRewards(session, userId) {
   await SoulBadgeAccount.updateOne({ _id: userId }, { $inc: { changes: 1 } }, { session, upsert: true });
   const totalBadges = await SoulBadge.countDocuments({ userId, status: "ACTIVE" }).session(session);
   await SoulBadgeAccount.updateOne({ _id: userId }, { $set: { totalBadges } }, { session });
@@ -183,7 +185,7 @@ export async function createFreeOrder({ user, shippingAddress, pick, orderMessag
 }
 
 /**
- * Call after an order is confirmed or paid. Safe to call any number of times.
+ * Call after an order is confirmed, paid or delivered. Safe to call any number of times.
  * Never throws: a badge problem must not break a payment. Missed orders are
  * picked up again by settleUserBadges().
  */
@@ -205,11 +207,13 @@ export async function settleOrderBadges(orderId) {
       );
     }
 
-    // 2. The badge, only once the full amount has been paid
+    // 2. The badge, only once the order has been delivered
     await inTransaction(async (session) => {
       const order = await Order.findById(orderId).session(session).lean();
-      if (!order?.userId || !order.earnsSoulBadge || order.paymentStatus !== "PAID" || isDead(order)) return;
+      if (!order?.userId || !earnsRewards(order) || !order.items.some((item) => item.price > 0)) return;
       if (await SoulBadge.exists({ _id: order._id }).session(session)) return;
+      // No badge for a made-up price. The admin chooses the price of admin orders.
+      if (!order.earnsSoulBadge && order.orderSource !== "ADMIN" && !(await orderHasGenuinePrices(order))) return;
       await SoulBadge.create([{ _id: order._id, userId: order.userId, orderNumber: order.orderNumber }], { session });
       await syncRewards(session, order.userId);
     });
@@ -218,17 +222,17 @@ export async function settleOrderBadges(orderId) {
   }
 }
 
-/** Settle any confirmed orders of this user that were missed (e.g. a server error after payment). */
+/** Settle any confirmed orders of this user that were missed (e.g. a server error after delivery). */
 async function settleUserBadges(userId) {
   const orders = await Order.find({
     userId,
-    $or: [{ earnsSoulBadge: true, paymentStatus: "PAID" }, { "freeProduct.status": "PENDING" }],
-  }).select("orderStatus paymentStatus returnStatus refundStatus freeProduct").lean();
+    $or: [DELIVERED_FILTER, { "freeProduct.status": "PENDING" }],
+  }).select("orderStatus deliveredAt paymentStatus returnStatus refundStatus freeProduct").lean();
   if (orders.length === 0) return;
   const done = new Set((await SoulBadge.find({ userId }).select("_id").lean()).map((b) => String(b._id)));
   for (const order of orders) {
     if (isDead(order) || !isConfirmed(order)) continue;
-    if (order.freeProduct?.status === "PENDING" || (order.paymentStatus === "PAID" && !done.has(String(order._id)))) {
+    if (order.freeProduct?.status === "PENDING" || (earnsRewards(order) && !done.has(String(order._id)))) {
       await settleOrderBadges(order._id);
     }
   }

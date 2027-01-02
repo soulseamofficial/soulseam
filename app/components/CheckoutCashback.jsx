@@ -104,13 +104,13 @@ export default function CheckoutCashback({ cashback }) {
         <p className="rounded-xl border border-amber-300/25 bg-amber-300/5 px-4 py-3 text-sm font-semibold text-amber-200/90">
           {quote.loggedIn ? (
             quote.earnMode === "AUTO" ? (
-              <>₹{quote.earnAmount} cashback will be credited to your wallet once this order is fully paid.</>
+              <>₹{quote.earnAmount} first-time cashback will be credited to your wallet after delivery.</>
             ) : (
-              <>You will get ₹{quote.earnAmount} cashback once this order is fully paid. Add it to your wallet or use it on your next order.</>
+              <>You will get ₹{quote.earnAmount} first-time cashback after delivery. Add it to your wallet or use it on your next order.</>
             )
           ) : (
             <>
-              <Link href="/login" className="underline">Log in or register</Link> to get ₹{quote.earnAmount} cashback on this order.
+              <Link href="/login" className="underline">Log in or register</Link> to get ₹{quote.earnAmount} cashback after your first delivered order.
             </>
           )}
         </p>

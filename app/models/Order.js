@@ -73,6 +73,38 @@ const FreeProductSchema = new mongoose.Schema(
   { _id: false }
 );
 
+// One channel of the order confirmation message, see lib/notifications/orderConfirmation.js
+const NoticeChannelSchema = new mongoose.Schema(
+  {
+    status: { type: String, enum: ["PENDING", "SENDING", "SENT", "FAILED", "UNKNOWN", "SKIPPED"] },
+    attempts: { type: Number },
+    lastTryAt: { type: Date },
+    nextTryAt: { type: Date },
+    sentAt: { type: Date },
+    messageId: { type: String },
+    error: { type: String },
+  },
+  { _id: false }
+);
+
+// Shipment news for the admin bell, see lib/shipments.js
+const ShipmentNoticeSchema = new mongoose.Schema(
+  {
+    status: { type: String, enum: ["QUEUED", "CREATED", "HELD", "FAILED"] },
+    auto: { type: Boolean },
+    reason: { type: String }, // why it was held or failed
+    at: { type: Date },
+    startedAt: { type: Date },
+    seen: { type: Boolean },
+  },
+  { _id: false }
+);
+
+const ConfirmationNoticeSchema = new mongoose.Schema(
+  { queuedAt: { type: Date }, email: { type: NoticeChannelSchema }, whatsapp: { type: NoticeChannelSchema } },
+  { _id: false }
+);
+
 const OrderSchema = new mongoose.Schema(
   {
     userId: { type: mongoose.Schema.Types.ObjectId, ref: "User", default: null, index: true },
@@ -292,8 +324,15 @@ const OrderSchema = new mongoose.Schema(
     stockShort: { type: [String], default: undefined }, // sold out while the customer was paying
 
     // SoulBadges. No defaults, for the same reason.
-    earnsSoulBadge: { type: Boolean },
+    earnsSoulBadge: { type: Boolean }, // the prices matched the database when it was placed
     freeProduct: { type: FreeProductSchema },
+
+    // WhatsApp and email confirmation. No default: older orders must not get a message now.
+    // select: false keeps it out of the customer's order list.
+    confirmationNotice: { type: ConfirmationNoticeSchema, select: false },
+
+    // No default: older orders must not be shipped automatically now.
+    shipmentNotice: { type: ShipmentNoticeSchema, select: false },
 
     // Soft delete fields
     isDeleted: {

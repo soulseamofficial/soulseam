@@ -5,6 +5,7 @@ import User from "@/app/models/User";
 import GuestUser from "@/app/models/GuestUser";
 import Order from "@/app/models/Order";
 import { requireAdminAuth } from "@/app/lib/adminAuth";
+import { getYearlyCustomers } from "@/app/lib/yearlyCustomers";
 
 export async function GET(req) {
   // Verify admin authentication
@@ -28,6 +29,8 @@ export async function GET(req) {
     const ordersFilter = searchParams.get("ordersFilter") || ""; // "withOrders", "noOrders", or empty
     const dateFilter = searchParams.get("dateFilter") || ""; // "today", "last7days", "last30days", "thisYear"
     const showDeleted = searchParams.get("showDeleted") === "true"; // Show deleted customers
+
+    const year = /^20\d\d$/.test(searchParams.get("year")) ? Number(searchParams.get("year")) : null; // ordered in that year
 
     // Validate pagination params
     const validPage = Math.max(1, page);
@@ -77,17 +80,23 @@ export async function GET(req) {
       }
     }
 
+    // Customers with a confirmed order in the chosen year -> their orders in that year
+    const yearOrders = year && new Map((await getYearlyCustomers(year)).map((c) => [c._id.toString(), c.ordersCount]));
+    const yearFilter = yearOrders ? { _id: { $in: [...yearOrders.keys()] } } : {};
+
     // Combine all filters
     const userFilter = {
       ...baseFilter,
       ...searchFilter,
       ...dateFilterObj,
+      ...yearFilter,
     };
 
     const guestFilter = {
       ...baseFilter,
       ...searchFilter,
       ...dateFilterObj,
+      ...yearFilter,
     };
 
     // Fetch users and guests in parallel with addresses
@@ -297,6 +306,11 @@ export async function GET(req) {
 
     // Combine all customers
     let allCustomers = [...normalizedUsers, ...normalizedGuests];
+    if (yearOrders) {
+      allCustomers.forEach((c) => {
+        c.ordersCount = yearOrders.get(c._id);
+      });
+    }
 
     // DEDUPLICATION LOGIC: Group by phone OR email, prioritize based on orders
     // Strategy: Build groups where customers share phone OR email, then pick best from each group

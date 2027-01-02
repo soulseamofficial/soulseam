@@ -24,6 +24,7 @@ export async function GET() {
       ],
       isDeleted: { $ne: true }
     })
+      .select("-codCollectedBy -deletedBy") // admin ids are not for customers
       .sort({ createdAt: -1 })
       .lean();
 

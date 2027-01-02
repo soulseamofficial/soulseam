@@ -1,7 +1,9 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
+import RewardsOverview from "@/app/components/adminRewards/RewardsOverview";
+import { activeButtonClass, buttonClass } from "@/app/components/adminRewards/shared";
 
 // Animation utility
 const FADE_IN_ANIMATION =
@@ -9,6 +11,7 @@ const FADE_IN_ANIMATION =
 
 export default function AdminDashboardPage() {
   const router = useRouter();
+  const showRewards = useSearchParams().get("tab") === "rewards";
   const [stats, setStats] = useState({
     products: 0,
     reels: 0,
@@ -19,6 +22,7 @@ export default function AdminDashboardPage() {
   });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [years, setYears] = useState([]);
 
   const logout = async () => {
     await fetch("/api/admin/logout", {
@@ -63,14 +67,53 @@ export default function AdminDashboardPage() {
     fetchStats();
   }, []);
 
+  // Year wise totals. Customers come from the customers page API, so both always show the same number.
+  useEffect(() => {
+    async function fetchYears() {
+      const get = (url) => fetch(url, { credentials: "include", cache: "no-store" }).then((res) => res.json());
+      try {
+        const data = await get("/api/admin/stats/yearly");
+        setYears(
+          await Promise.all(
+            (data.years || []).map(async (y) => ({
+              ...y,
+              customers: (await get(`/api/admin/customers?limit=1&year=${y.year}`)).pagination?.total ?? "-",
+            }))
+          )
+        );
+      } catch (err) {
+        console.error("[Dashboard] Failed to load yearly totals:", err);
+      }
+    }
+
+    fetchYears();
+  }, []);
+
   return (
     <div className="min-h-screen px-8 py-10 flex flex-col items-center">
       <h1 className="text-4xl font-extrabold mb-10 bg-gradient-to-br from-white via-white/96 to-zinc-200/80 bg-clip-text text-transparent drop-shadow-[0_4px_26px_rgba(255,255,255,0.11)] tracking-tight">
         Admin Dashboard
       </h1>
 
+      {/* ===== Tabs ===== */}
+      <div className="mb-10 flex w-full max-w-6xl gap-2">
+        {[["Overview", false, "/admin/dashboard"], ["Customer Rewards", true, "/admin/dashboard?tab=rewards"]].map(([label, rewards, path]) => (
+          <button
+            key={label}
+            type="button"
+            aria-pressed={rewards === showRewards}
+            onClick={() => router.replace(path)}
+            className={rewards === showRewards ? activeButtonClass : buttonClass}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+
+      {showRewards && <RewardsOverview />}
+
       {/* ===== Stats Cards ===== */}
-      <div
+      {!showRewards && <div
         className={`grid grid-cols-2 lg:grid-cols-6 gap-8 mb-14 w-full max-w-6xl ${FADE_IN_ANIMATION}`}
         style={{ animationDelay: "0.15s", animationFillMode: "forwards" }}
       >
@@ -121,7 +164,39 @@ export default function AdminDashboardPage() {
             </div>
           </>
         )}
-      </div>
+      </div>}
+
+      {/* ===== Year wise ===== */}
+      {!showRewards && years.length > 0 && (
+        <div className="w-full max-w-6xl">
+          <h2 className="text-2xl font-bold text-white">Year wise</h2>
+          <p className="text-sm text-white/60 mt-1 mb-4">Confirmed orders only. Click a year to see its customers.</p>
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            {years.map((y) => (
+              <button
+                key={y.year}
+                type="button"
+                onClick={() => router.push(`/admin/customers?year=${y.year}`)}
+                className="text-left bg-gradient-to-b from-white/10 to-white/0 border border-white/15 rounded-2xl p-6 hover:border-white/30 transition-colors"
+              >
+                <span className="block text-3xl font-extrabold text-white mb-4">{y.year}</span>
+                <span className="grid grid-cols-3 gap-4">
+                  {[
+                    ["Customers", y.customers],
+                    ["Orders", y.orders],
+                    ["Order value", `₹${Math.round(y.amount).toLocaleString("en-IN")}`],
+                  ].map(([label, value]) => (
+                    <span key={label}>
+                      <span className="block text-sm text-white/70">{label}</span>
+                      <span className="block text-xl font-bold text-white">{value}</span>
+                    </span>
+                  ))}
+                </span>
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
     </div>
   );
 }

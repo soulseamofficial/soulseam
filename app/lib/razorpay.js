@@ -3,6 +3,9 @@ import Order from "@/app/models/Order";
 import { settleOrderCashback } from "@/app/lib/cashback";
 import { settleOrderBadges } from "@/app/lib/soulBadges";
 import { settleOrderStock } from "@/app/lib/orderStock";
+import { notifyOrderConfirmed } from "@/app/lib/notifications/orderConfirmation";
+import { recordYearlyCustomer } from "@/app/lib/yearlyCustomers";
+import { autoCreateShipment } from "@/app/lib/shipments";
 
 /**
  * Structured logger for payment operations
@@ -293,6 +296,10 @@ export async function markOrderAsPaid(razorpayOrderId, razorpayPaymentId, razorp
     await settleOrderCashback(updateResult._id);
     await settleOrderStock(updateResult._id); // before the free product, so paid items come first
     await settleOrderBadges(updateResult._id);
+    await recordYearlyCustomer(updateResult._id);
+    // Not when an order that was already confirmed is paid later (Pay Now)
+    if (existingOrder.orderStatus === "CREATED") await notifyOrderConfirmed(updateResult._id);
+    await autoCreateShipment(updateResult._id); // prepaid only
 
     // Success: Payment marked as paid atomically
     logPayment("info", "Payment marked as paid successfully", {
@@ -578,6 +585,9 @@ export async function markOrderAdvancePaid(razorpayOrderId, razorpayPaymentId, r
     await settleOrderCashback(updateResult._id);
     await settleOrderStock(updateResult._id); // before the free product, so paid items come first
     await settleOrderBadges(updateResult._id);
+    await recordYearlyCustomer(updateResult._id);
+    // Not when an order that was already confirmed is paid later (Pay Now)
+    if (existingOrder.orderStatus === "CREATED") await notifyOrderConfirmed(updateResult._id);
 
     // Success: Advance payment marked as paid atomically
     logPayment("info", "COD advance payment marked as paid successfully", {

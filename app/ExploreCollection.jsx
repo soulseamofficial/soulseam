@@ -1,10 +1,12 @@
 // ExploreCollection.jsx
 "use client";
 
-import React, { useState, useEffect, useRef } from "react";
+import React, { memo, useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ChevronRight, Sparkles, Filter, X, ShoppingBag, Star, ArrowUpRight } from "lucide-react";
+import Reveal from "./components/motion/Reveal";
+import SplitHeading from "./components/motion/SplitHeading";
 import { Swiper, SwiperSlide } from "swiper/react";
 import { Pagination } from "swiper/modules";
 import "swiper/css";
@@ -23,6 +25,168 @@ function getProductImage(product) {
 }
 // ---------------------------------------------------------------
 
+// --- PRODUCT CARD ---
+// Kept outside the page component: inside it, every scroll rebuilt all cards.
+const ProductCard = memo(function ProductCard({ product }) {
+  // Guard: fallback to 1-2 lines, line-clamp utility ensures truncation
+  const description = product.description || "";
+  const dragStartRef = useRef({ x: 0, y: 0, isDragging: false });
+  const router = useRouter();
+
+  // Get all product images for swiper
+  const productImages = Array.isArray(product.images) && product.images.length > 0
+    ? product.images
+    : [getProductImage(product)];
+
+  const handleCardClick = (e) => {
+    if (!dragStartRef.current.isDragging) {
+      router.push(`/product/${product.id}`);
+    }
+  };
+
+  const handleMouseDown = (e) => {
+    dragStartRef.current = {
+      x: e.clientX || e.touches?.[0]?.clientX || 0,
+      y: e.clientY || e.touches?.[0]?.clientY || 0,
+      isDragging: false,
+    };
+  };
+
+  const handleMouseMove = (e) => {
+    if (dragStartRef.current.x === 0 && dragStartRef.current.y === 0) return;
+    const currentX = e.clientX || e.touches?.[0]?.clientX || 0;
+    const currentY = e.clientY || e.touches?.[0]?.clientY || 0;
+    const deltaX = Math.abs(currentX - dragStartRef.current.x);
+    const deltaY = Math.abs(currentY - dragStartRef.current.y);
+    const distance = Math.sqrt(deltaX * deltaX + deltaY * deltaY);
+    if (distance > 10) {
+      dragStartRef.current.isDragging = true;
+    }
+  };
+
+  const handleMouseUp = () => {
+    setTimeout(() => {
+      dragStartRef.current = { x: 0, y: 0, isDragging: false };
+    }, 100);
+  };
+
+  return (
+    <div
+      onClick={handleCardClick}
+      onMouseDown={handleMouseDown}
+      onMouseMove={handleMouseMove}
+      onMouseUp={handleMouseUp}
+      onMouseLeave={handleMouseUp}
+      onTouchStart={handleMouseDown}
+      onTouchMove={handleMouseMove}
+      onTouchEnd={handleMouseUp}
+      className="product-card group relative overflow-hidden bg-black/60 border border-white/10 rounded-2xl shadow-xl transition-transform duration-200 hover:scale-[1.015] hover:border-white/20 cursor-pointer block focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60"
+      tabIndex={0}
+      role="button"
+      aria-label={`View details for ${product.name}`}
+    >
+      <div className="motion-sheen relative aspect-[3/4] overflow-hidden rounded-t-xl sm:rounded-t-2xl bg-black">
+        {productImages.length > 1 ? (
+          <Swiper
+            modules={[Pagination]}
+            slidesPerView={1}
+            spaceBetween={0}
+            allowTouchMove={true}
+            simulateTouch={true}
+            grabCursor={true}
+            loop={true}
+            speed={400}
+            pagination={{
+              clickable: true,
+              bulletClass: "swiper-pagination-bullet !bg-white/30 !w-1.5 !h-1.5",
+              bulletActiveClass: "!bg-white/80",
+            }}
+            className="w-full h-full"
+            style={{
+              "--swiper-pagination-bottom": "0.5rem",
+            }}
+            onTouchStart={(swiper, event) => {
+              handleMouseDown(event);
+            }}
+            onTouchMove={(swiper, event) => {
+              handleMouseMove(event);
+            }}
+            onTouchEnd={(swiper, event) => {
+              handleMouseUp();
+            }}
+          >
+            {productImages.map((img, idx) => (
+              <SwiperSlide key={img || idx}>
+                <img
+                  src={img || "/coming-soon.jpg"}
+                  alt={`${product.name} - Image ${idx + 1}`}
+                  loading={idx === 0 ? "eager" : "lazy"}
+                  className="w-full h-full object-cover transition-opacity duration-300 bg-black"
+                  onError={e => { if (e.target.src !== "/coming-soon.jpg") e.target.src = "/coming-soon.jpg"; }}
+                  draggable={false}
+                />
+              </SwiperSlide>
+            ))}
+          </Swiper>
+        ) : (
+          <img
+            src={getProductImage(product)}
+            alt={product.name}
+            loading="lazy"
+            className="w-full h-full object-cover transition-opacity duration-300 bg-black"
+            onError={e => { if (e.target.src !== "/coming-soon.jpg") e.target.src = "/coming-soon.jpg"; }}
+            draggable={false}
+          />
+        )}
+        {/* Tags */}
+        {product.tags && product.tags.length > 0 && (
+          <div className="absolute top-4 left-4 z-20 flex gap-2">
+            {product.tags.map((tag, idx) => (
+              <span
+                key={`product-card-tag-${idx}-${String(tag)}`}
+                className="px-3 py-1 text-xs font-semibold bg-black/80 backdrop-blur-sm text-white rounded-full border border-white/15"
+              >
+                {tag}
+              </span>
+            ))}
+          </div>
+        )}
+      </div>
+      {/* Product Info */}
+      <div className="p-4 sm:p-5 md:p-6">
+        <h3 className="text-base sm:text-lg md:text-xl font-semibold text-white mb-2 line-clamp-2">
+          {product.name}
+        </h3>
+        <div className="flex items-center gap-1 mb-2">
+          <Star size={14} className="sm:w-4 sm:h-4 fill-yellow-400 text-yellow-400" />
+          <span className="text-xs sm:text-sm text-white/80">{product.rating}</span>
+          <span className="text-[10px] sm:text-xs text-white/60">
+            ({product.reviewCount})
+          </span>
+        </div>
+        <p className="text-xs sm:text-sm text-white/60 mb-3 line-clamp-2">
+          {description}
+        </p>
+        <div className="flex items-center gap-3">
+          <span className="text-lg sm:text-xl font-bold text-white">
+            ₹{product.price.toLocaleString()}
+          </span>
+          {product.compareAtPrice && product.compareAtPrice > product.price && (
+            <>
+              <span className="text-sm text-white/50 line-through">
+                ₹{product.compareAtPrice.toLocaleString()}
+              </span>
+              <span className="text-xs text-emerald-400 font-semibold">
+                {Math.round(((product.compareAtPrice - product.price) / product.compareAtPrice) * 100)}% OFF
+              </span>
+            </>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+});
+
 const ExploreCollection = () => {
   // --- STATE ---
 
@@ -30,7 +194,6 @@ const ExploreCollection = () => {
   const [activeCategory, setActiveCategory] = useState("all");
   const [showFilters, setShowFilters] = useState(false);
   const [sortBy, setSortBy] = useState("featured");
-  const [scrollProgress, setScrollProgress] = useState(0);
 
   // Product data
   const [products, setProducts] = useState([]);
@@ -40,6 +203,7 @@ const ExploreCollection = () => {
   const heroRef = useRef(null);
   const productsRef = useRef(null);
   const containerRef = useRef(null);
+  const progressBarRef = useRef(null);
 
   // Categories config - for demo; use real values from backend in production
   const categories = [
@@ -104,8 +268,9 @@ const ExploreCollection = () => {
     const handleScroll = () => {
       const scrollTop = window.scrollY;
       const docHeight = document.documentElement.scrollHeight - window.innerHeight;
-      const progress = Math.min(100, (scrollTop / docHeight) * 100);
-      setScrollProgress(progress);
+      const progress = docHeight > 0 ? Math.min(100, (scrollTop / docHeight) * 100) : 0;
+      // Written directly so scrolling does not re-render the page.
+      if (progressBarRef.current) progressBarRef.current.style.width = `${progress}%`;
     };
     window.addEventListener("scroll", handleScroll, { passive: true });
     handleScroll();
@@ -125,167 +290,6 @@ const ExploreCollection = () => {
       default: return 0;
     }
   });
-
-  // --- PRODUCT CARD ---
-  const ProductCard = ({ product }) => {
-    // Guard: fallback to 1-2 lines, line-clamp utility ensures truncation
-    const description = product.description || "";
-    const dragStartRef = useRef({ x: 0, y: 0, isDragging: false });
-    const router = useRouter();
-
-    // Get all product images for swiper
-    const productImages = Array.isArray(product.images) && product.images.length > 0
-      ? product.images
-      : [getProductImage(product)];
-
-    const handleCardClick = (e) => {
-      if (!dragStartRef.current.isDragging) {
-        router.push(`/product/${product.id}`);
-      }
-    };
-
-    const handleMouseDown = (e) => {
-      dragStartRef.current = {
-        x: e.clientX || e.touches?.[0]?.clientX || 0,
-        y: e.clientY || e.touches?.[0]?.clientY || 0,
-        isDragging: false,
-      };
-    };
-
-    const handleMouseMove = (e) => {
-      if (dragStartRef.current.x === 0 && dragStartRef.current.y === 0) return;
-      const currentX = e.clientX || e.touches?.[0]?.clientX || 0;
-      const currentY = e.clientY || e.touches?.[0]?.clientY || 0;
-      const deltaX = Math.abs(currentX - dragStartRef.current.x);
-      const deltaY = Math.abs(currentY - dragStartRef.current.y);
-      const distance = Math.sqrt(deltaX * deltaX + deltaY * deltaY);
-      if (distance > 10) {
-        dragStartRef.current.isDragging = true;
-      }
-    };
-
-    const handleMouseUp = () => {
-      setTimeout(() => {
-        dragStartRef.current = { x: 0, y: 0, isDragging: false };
-      }, 100);
-    };
-
-    return (
-      <div
-        onClick={handleCardClick}
-        onMouseDown={handleMouseDown}
-        onMouseMove={handleMouseMove}
-        onMouseUp={handleMouseUp}
-        onMouseLeave={handleMouseUp}
-        onTouchStart={handleMouseDown}
-        onTouchMove={handleMouseMove}
-        onTouchEnd={handleMouseUp}
-        className="product-card group relative overflow-hidden bg-black/60 border border-white/10 rounded-2xl shadow-xl transition-transform duration-200 hover:scale-[1.015] hover:border-white/20 cursor-pointer block focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60"
-        tabIndex={0}
-        role="button"
-        aria-label={`View details for ${product.name}`}
-      >
-        <div className="relative aspect-[3/4] overflow-hidden rounded-t-xl sm:rounded-t-2xl bg-black">
-          {productImages.length > 1 ? (
-            <Swiper
-              modules={[Pagination]}
-              slidesPerView={1}
-              spaceBetween={0}
-              allowTouchMove={true}
-              simulateTouch={true}
-              grabCursor={true}
-              loop={true}
-              speed={400}
-              pagination={{
-                clickable: true,
-                bulletClass: "swiper-pagination-bullet !bg-white/30 !w-1.5 !h-1.5",
-                bulletActiveClass: "!bg-white/80",
-              }}
-              className="w-full h-full"
-              style={{
-                "--swiper-pagination-bottom": "0.5rem",
-              }}
-              onTouchStart={(swiper, event) => {
-                handleMouseDown(event);
-              }}
-              onTouchMove={(swiper, event) => {
-                handleMouseMove(event);
-              }}
-              onTouchEnd={(swiper, event) => {
-                handleMouseUp();
-              }}
-            >
-              {productImages.map((img, idx) => (
-                <SwiperSlide key={img || idx}>
-                  <img
-                    src={img || "/coming-soon.jpg"}
-                    alt={`${product.name} - Image ${idx + 1}`}
-                    loading={idx === 0 ? "eager" : "lazy"}
-                    className="w-full h-full object-cover transition-opacity duration-300 bg-black"
-                    onError={e => { if (e.target.src !== "/coming-soon.jpg") e.target.src = "/coming-soon.jpg"; }}
-                    draggable={false}
-                  />
-                </SwiperSlide>
-              ))}
-            </Swiper>
-          ) : (
-            <img
-              src={getProductImage(product)}
-              alt={product.name}
-              loading="lazy"
-              className="w-full h-full object-cover transition-opacity duration-300 bg-black"
-              onError={e => { if (e.target.src !== "/coming-soon.jpg") e.target.src = "/coming-soon.jpg"; }}
-              draggable={false}
-            />
-          )}
-          {/* Tags */}
-          {product.tags && product.tags.length > 0 && (
-            <div className="absolute top-4 left-4 z-20 flex gap-2">
-              {product.tags.map((tag, idx) => (
-                <span
-                  key={`product-card-tag-${idx}-${String(tag)}`}
-                  className="px-3 py-1 text-xs font-semibold bg-black/80 backdrop-blur-sm text-white rounded-full border border-white/15"
-                >
-                  {tag}
-                </span>
-              ))}
-            </div>
-          )}
-        </div>
-        {/* Product Info */}
-        <div className="p-4 sm:p-5 md:p-6">
-          <h3 className="text-base sm:text-lg md:text-xl font-semibold text-white mb-2 line-clamp-2">
-            {product.name}
-          </h3>
-          <div className="flex items-center gap-1 mb-2">
-            <Star size={14} className="sm:w-4 sm:h-4 fill-yellow-400 text-yellow-400" />
-            <span className="text-xs sm:text-sm text-white/80">{product.rating}</span>
-            <span className="text-[10px] sm:text-xs text-white/60">
-              ({product.reviewCount})
-            </span>
-          </div>
-          <p className="text-xs sm:text-sm text-white/60 mb-3 line-clamp-2">
-            {description}
-          </p>
-          <div className="flex items-center gap-3">
-            <span className="text-lg sm:text-xl font-bold text-white">
-              ₹{product.price.toLocaleString()}
-            </span>
-            {product.compareAtPrice && product.compareAtPrice > product.price && (
-              <>
-                <span className="text-sm text-white/50 line-through">
-                  ₹{product.compareAtPrice.toLocaleString()}
-                </span>
-                <span className="text-xs text-emerald-400 font-semibold">
-                  {Math.round(((product.compareAtPrice - product.price) / product.compareAtPrice) * 100)}% OFF
-                </span>
-              </>
-            )}
-          </div>
-        </div>
-      </div>
-    );
-  };
 
   // --- MAIN RENDER ---
   return (
@@ -326,7 +330,7 @@ const ExploreCollection = () => {
         {/* Hero Content */}
         <div className="relative z-10 h-full flex flex-col items-center justify-center px-4 sm:px-6 md:px-8">
           <div className="text-center max-w-6xl mx-auto">
-            <div className="relative mb-6 sm:mb-8">
+            <div className="motion-rise relative mb-6 sm:mb-8">
               <h1 className="text-4xl xs:text-5xl sm:text-6xl md:text-7xl lg:text-8xl xl:text-9xl font-light tracking-[0.1em] sm:tracking-[0.15em] mb-4 sm:mb-6 relative px-2">
                 EXPLORE
                 <span className="block mt-2 sm:mt-4 text-3xl xs:text-4xl sm:text-5xl md:text-6xl lg:text-7xl xl:text-8xl tracking-[0.2em] sm:tracking-[0.3em]">
@@ -336,11 +340,11 @@ const ExploreCollection = () => {
               <div className="relative w-48 sm:w-56 md:w-64 h-[1px] bg-gradient-to-r from-transparent via-white to-transparent mx-auto"></div>
             </div>
 
-            <p className="text-base sm:text-lg md:text-xl lg:text-2xl text-white/80 mb-8 sm:mb-10 md:mb-12 max-w-2xl mx-auto font-light tracking-wide px-4">
+            <p style={{ "--rise-delay": "0.2s" }} className="motion-rise text-base sm:text-lg md:text-xl lg:text-2xl text-white/80 mb-8 sm:mb-10 md:mb-12 max-w-2xl mx-auto font-light tracking-wide px-4">
               Discover our curated selection of premium essentials, where craftsmanship meets conscious design
             </p>
 
-            <div className="flex flex-col sm:flex-row gap-4 sm:gap-6 justify-center items-center px-4">
+            <div style={{ "--rise-delay": "0.4s" }} className="motion-rise flex flex-col sm:flex-row gap-4 sm:gap-6 justify-center items-center px-4">
               <button
                 onClick={() => productsRef.current?.scrollIntoView({ behavior: "smooth" })}
                 className="group px-6 sm:px-8 md:px-12 py-3 sm:py-4 bg-white text-black rounded-full font-semibold text-sm sm:text-base md:text-lg flex items-center gap-2 sm:gap-3 hover:bg-gray-200 transition-all duration-300 transform hover:scale-105 touch-manipulation w-full sm:w-auto max-w-xs sm:max-w-none"
@@ -363,8 +367,9 @@ const ExploreCollection = () => {
       {/* Progress Bar */}
       <div className="fixed top-0 left-0 right-0 h-1 bg-white/10 z-50">
         <div
+          ref={progressBarRef}
           className="h-full bg-gradient-to-r from-white via-white/80 to-white transition-all duration-300"
-          style={{ width: `${scrollProgress}%` }}
+          style={{ width: "0%" }}
         ></div>
       </div>
 
@@ -427,16 +432,14 @@ const ExploreCollection = () => {
                   PREMIUM COLLECTION
                 </span>
               </div>
-              <h2 className="text-3xl sm:text-4xl md:text-5xl lg:text-6xl font-light mb-4 sm:mb-6 px-4">
-                Curated Essentials
-              </h2>
+              <SplitHeading text="Curated Essentials" className="text-3xl sm:text-4xl md:text-5xl lg:text-6xl font-light mb-4 sm:mb-6 px-4" />
               <p className="text-base sm:text-lg md:text-xl text-white/60 max-w-3xl mx-auto px-4">
                 Each piece is meticulously crafted with sustainable materials and timeless design principles
               </p>
             </div>
 
             {/* Mobile: Horizontal Scroll | Tablet+: Grid */}
-            <div className="flex md:grid md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 overflow-x-auto md:overflow-x-visible scrollbar-hide gap-4 md:gap-6 lg:gap-8 pb-4 md:pb-0 -mx-4 px-4 md:mx-0 md:px-0 snap-x snap-mandatory md:snap-none" style={{ scrollBehavior: "smooth", WebkitOverflowScrolling: "touch" }}>
+            <Reveal each motionKey={productsLoading} className="flex md:grid md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 overflow-x-auto md:overflow-x-visible scrollbar-hide gap-4 md:gap-6 lg:gap-8 pb-4 md:pb-0 -mx-4 px-4 md:mx-0 md:px-0 snap-x snap-mandatory md:snap-none" style={{ scrollBehavior: "smooth", WebkitOverflowScrolling: "touch" }}>
               {productsLoading ? (
                 // loading skeletons
                 Array.from({ length: 8 }).map((_, idx) => (
@@ -451,7 +454,7 @@ const ExploreCollection = () => {
                   </div>
                 ))
               )}
-            </div>
+            </Reveal>
 
             <div className="text-center mt-10 sm:mt-12 md:mt-16">
               <button className="group px-6 sm:px-8 md:px-12 py-3 sm:py-4 border-2 border-white/30 text-white rounded-full font-semibold text-sm sm:text-base md:text-lg flex items-center gap-2 sm:gap-3 mx-auto hover:bg-white/10 transition-all duration-300 touch-manipulation">
@@ -465,7 +468,7 @@ const ExploreCollection = () => {
         {/* Stats Section */}
         <section className="py-12 sm:py-16 md:py-20 px-4 sm:px-6 lg:px-8 border-y border-white/10">
           <div className="max-w-7xl mx-auto">
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-4 sm:gap-6 md:gap-8">
+            <Reveal each className="grid grid-cols-2 md:grid-cols-4 gap-4 sm:gap-6 md:gap-8">
               {[
                 { value: "S", label: "Style" },
                 { value: "O", label: "Originality" },
@@ -481,14 +484,14 @@ const ExploreCollection = () => {
                   </div>
                 </div>
               ))}
-            </div>
+            </Reveal>
           </div>
         </section>
 
         {/* Newsletter CTA */}
         <section className="py-12 sm:py-16 md:py-20 px-4 sm:px-6 lg:px-8">
           <div className="max-w-4xl mx-auto text-center">
-            <div className="relative z-10">
+            <Reveal className="relative z-10">
               <h3 className="font-heading text-3xl sm:text-4xl md:text-5xl font-light mb-4 sm:mb-6 px-4">
                 Join The Movement
               </h3>
@@ -505,7 +508,7 @@ const ExploreCollection = () => {
                   SUBSCRIBE
                 </button>
               </div>
-            </div>
+            </Reveal>
           </div>
         </section>
       </div>

@@ -3,6 +3,10 @@ import { connectDB } from "@/app/lib/db";
 import { requireAdminAuth } from "@/app/lib/adminAuth";
 import Order from "@/app/models/Order";
 import { settleOrderStock } from "@/app/lib/orderStock";
+import { notifyOrderConfirmed } from "@/app/lib/notifications/orderConfirmation";
+import { recordYearlyCustomer } from "@/app/lib/yearlyCustomers";
+import { rewardDeliveredOrder } from "@/app/lib/deliveryRewards";
+import { autoCreateShipment } from "@/app/lib/shipments";
 import User from "@/app/models/User";
 import { getNextOrderNumber } from "@/app/lib/getNextOrderNumber";
 
@@ -120,6 +124,7 @@ export async function POST(req) {
       paymentMethod: paymentMethod || "COD",
       paymentStatus: paymentStatus || "PENDING",
       orderStatus: orderStatus || "CREATED",
+      deliveredAt: orderStatus === "DELIVERED" ? new Date() : null,
       coupon: coupon || null,
       subtotal: subtotal || 0,
       discount: discount || 0,
@@ -162,6 +167,10 @@ export async function POST(req) {
     });
 
     await settleOrderStock(order._id); // only reduces it if the order is confirmed or paid
+    await recordYearlyCustomer(order._id);
+    await notifyOrderConfirmed(order._id); // only if the order is confirmed
+    await autoCreateShipment(order._id); // only if it is confirmed and prepaid
+    await rewardDeliveredOrder(order._id); // only if it is delivered
 
     return NextResponse.json(
       { 
